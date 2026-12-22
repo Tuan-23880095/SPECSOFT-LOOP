@@ -209,6 +209,23 @@ a { color: var(--luc-bo-de); }
 .trace strong { display: block; font-weight: 600; }
 .trace-step { color: var(--luc-bo-de); font-weight: 600; }
 
+/* Hình minh họa */
+.illustration { margin-top: 18px; }
+.illustration-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.illustration-head h2 { font-size: 1.3rem; color: var(--lam-ho-ve); }
+.illustration-head p { color: var(--chu-phu); }
+.tab[aria-pressed='true'] { background: #e6edf4; color: var(--lam-ho-ve); font-weight: 600; }
+.figure { margin-top: 12px; border: 1px solid var(--bac-suong); border-radius: 10px; overflow-x: auto; }
+.figure svg { display: block; width: 100%; min-width: 720px; max-width: 1080px; height: auto; margin: 0 auto; }
+.figure-off { display: none; }
+.presentation { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: 0; border: 0; background: var(--giay); color: var(--muc-lam); }
+.presentation[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.present-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 24px; background: #fff; border-bottom: 1px solid var(--bac-suong); }
+.present-nav { justify-content: center; border: 0; border-top: 1px solid var(--bac-suong); }
+.present-bar [aria-disabled='true'] { opacity: 0.45; cursor: default; }
+.stage { overflow: auto; display: grid; padding: 16px; }
+.stage svg { display: block; width: 100%; max-width: 1280px; height: 100%; min-height: 420px; margin: auto; border-radius: 12px; }
+
 /* Dự án, phiên bản, trợ giúp */
 .empty-state { display: grid; justify-items: start; gap: 16px; }
 .project-list { display: grid; gap: 12px; }
@@ -276,6 +293,9 @@ a { color: var(--luc-bo-de); }
   body { background: #fff; font-size: 11pt; }
   .topbar, .stepper, .page-head, .workspace, .summary, .spec-toolbar, #judgeDock, .toast { display: none !important; }
   .page, .card { padding: 0; border: 0; }
+  .illustration .export-actions, .illustration .tabs, .illustration-head p { display: none; }
+  .figure, .figure-off { display: block; border: 0; overflow: visible; break-inside: avoid; }
+  .figure svg { min-width: 0; max-height: 230mm; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .lower { display: block; margin: 0; }
   .spec-grid { columns: 1; }
 }

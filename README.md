@@ -5,7 +5,8 @@
 Xem chi tiết tại [docs/THIET_KE_KIEN_TRUC_SPECSOFT_LOOP.md](./docs/THIET_KE_KIEN_TRUC_SPECSOFT_LOOP.md):
 - **Kiến trúc:** Modular Monolith theo Clean Architecture (`domain` → `application` → `infrastructure` → `presentation`).
 - **SOLID:** `IStepHandler`, `IAIJudge`, `ILLMProvider`, `ISpecRepository`, `ISpecExporter` với Dependency Injection vào `SpecLoopOrchestrator`.
-- **Design Patterns:** Strategy (5 AI Judges & LLM Providers), State (8 bước), Repository, Factory/Registry, Observer (`EventBus`).
+- **Design Patterns:** Strategy (5 AI Judges, LLM Providers & 4 cách chọn câu hỏi tư vấn), State (8 bước), Repository, Factory/Registry, Observer (`EventBus`).
+- **Dự đoán mong muốn khách:** đọc lời khách, cập nhật xác suất theo Bayes, chọn câu hỏi kế tiếp và đề xuất phương án phù hợp (mục 8 tài liệu thiết kế).
 
 ## 2. Chạy kiểm thử tự động
 Yêu cầu Node.js >= 20:

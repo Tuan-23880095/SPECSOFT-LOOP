@@ -1,5 +1,9 @@
 import { ILLMProvider } from '../domain/contracts.js';
-import { analyzeIdeaOffline, withComparison } from './DemoKnowledge.js';
+import { actorFor, analyzeIdeaOffline, isSchoolIdea, withComparison } from './DemoKnowledge.js';
+import { extractSignalsOffline, phraseQuestionOffline, withSupports } from './DemoNeeds.js';
+import { NEED_DIMENSIONS } from '../domain/needs.js';
+
+const NEED_VOCABULARY = NEED_DIMENSIONS.map((d) => `${d.key}: ${d.values.map((v) => `${v.key} (${v.label})`).join(' | ')}`).join('; ');
 
 /** Chỉ dẫn dùng chung cho mọi LLM thật, để các provider trả về cùng một khuôn JSON. */
 function buildInstruction(taskType, payload) {
@@ -8,6 +12,10 @@ Dữ liệu ngữ cảnh JSON: ${JSON.stringify(payload)}
 Yêu cầu: Trả về DUY NHẤT một JSON object hợp lệ bằng tiếng Việt (không bọc markdown).
 - Nếu là analyze_idea: trả về {"summary": "2-3 câu nêu cách bạn hiểu ý tưởng", "problems": ["3 vấn đề chính cần giải quyết"], "confidence": "LOW|MEDIUM|HIGH", "topics": ["tối đa 4 chủ đề ngắn"]}.
 - Nếu là *_prompt: trả về {"question": "...", "explanation": "...", "options": [{"key":"A","label":"...","fit":"phù hợp khi nào","pros":"điểm mạnh","cons":"điểm cần lưu ý"},{"key":"B",...},{"key":"C",...},{"key":"D","label":"Phương án khác"}], "recommendation": {"key":"A|B|C","reason":"vì sao nên chọn"}}.
+  Mỗi phương án A, B, C nên có thêm "supports": {"<khía cạnh>": "<giá trị>"} cho biết nó phục vụ mong muốn nào của khách, chỉ dùng từ vựng này: ${NEED_VOCABULARY}. Không chắc thì bỏ qua "supports".
+  document.customerNeeds là mong muốn của khách (confirmed=false nghĩa là mới dự đoán), document.clarifications là điều khách đã nói rõ. Hãy đặt câu hỏi và phương án bám theo các điều đó.
+- Nếu là extract_signals: đọc "text" là lời khách, trả về {"signals": [{"dimension":"...","value":"...","strength":"strong|medium|weak","quote":"..."}]}. Chỉ dùng dimension và value có trong "dimensions". "quote" phải chép nguyên văn một cụm trong "text". Khách không nhắc tới thì không đưa vào. Không suy diễn về tâm lý hay đời tư của khách.
+- Nếu là phrase_question: viết lại "template" cho hợp lĩnh vực và cách nói của khách, trả về {"question":"...","options":["..."]}. Giữ đúng số lượng, thứ tự và ý nghĩa của options; thay hết các chỗ trong ngoặc nhọn; câu ngắn, không dùng thuật ngữ kỹ thuật.
 - Nếu là judge_evaluate: trả về {"issues": [{"id":"...", "severity":"HIGH|MEDIUM|LOW", "targetRef":"...", "description":"...", "suggestion":"..."}]} (mảng rỗng nếu không có lỗi thêm).`;
 }
 
@@ -22,21 +30,23 @@ export class DemoRuleBasedProvider extends ILLMProvider {
     return 'Demo Mode (Offline Rule-based)';
   }
 
-  _isSchoolExample(idea = '') {
-    return /học sinh|trường|điểm|cấp 3|thpt/i.test(idea);
-  }
-
   async completeStructured(taskType, payload) {
     const idea = payload.rawIdea || payload.document?.rawIdea || '';
-    const isSchool = this._isSchoolExample(idea);
+    const isSchool = isSchoolIdea(idea);
     const result = this._answer(taskType, payload, idea, isSchool);
-    return withComparison(taskType, result, isSchool);
+    return withSupports(taskType, withComparison(taskType, result, isSchool), isSchool);
   }
 
   _answer(taskType, payload, idea, isSchool) {
     switch (taskType) {
       case 'analyze_idea':
         return analyzeIdeaOffline(idea);
+
+      case 'extract_signals':
+        return extractSignalsOffline(payload.text);
+
+      case 'phrase_question':
+        return phraseQuestionOffline(payload);
 
       case 'step_1_prompt':
         return {
@@ -187,9 +197,9 @@ export class DemoRuleBasedProvider extends ILLMProvider {
           useCases: features.slice(0, 4).map((f, idx) => ({
             id: `UC-0${idx + 1}`,
             name: f,
-            actor: actors[idx % actors.length],
+            actor: actorFor(f, actors),
             trigger: `Người dùng chọn chức năng "${f}" trên giao diện`,
-            mainFlow: `1. Xác thực quyền (${actors[idx % actors.length]}). 2. Nhập/tra cứu dữ liệu ${f}. 3. Kiểm tra quy tắc nghiệp vụ và lưu CSDL.`,
+            mainFlow: `1. Xác thực quyền (${actorFor(f, actors)}). 2. Nhập/tra cứu dữ liệu ${f}. 3. Kiểm tra quy tắc nghiệp vụ và lưu CSDL.`,
             acceptanceCriteria: [
               `Given người dùng đúng vai trò, When thực hiện ${f}, Then hệ thống lưu thành công và trả HTTP 200/201.`,
               `Given người dùng sai quyền, When truy cập ${f}, Then hệ thống từ chối HTTP 403.`,
@@ -204,6 +214,10 @@ export class DemoRuleBasedProvider extends ILLMProvider {
             'Bảo mật: Xác thực phiên và phân quyền theo vai trò (RBAC).',
             'Hiệu năng: Thời gian phản hồi API < 500ms với tác vụ chuẩn.',
             'Khả năng kiểm toán: Ghi log mọi thao tác thay đổi dữ liệu quan trọng (Audit Log).',
+            ...(doc.clarifications || []).map((c) => `${c.label}: ${c.text}.`),
+            ...(doc.customerNeeds || [])
+              .filter((n) => n.dimension === 'device')
+              .map((n) => `Thiết bị: giao diện ưu tiên dùng ${n.text.toLowerCase()}${n.confirmed ? '.' : ' (giả định, cần khách xác nhận).'}`),
           ],
         };
       }

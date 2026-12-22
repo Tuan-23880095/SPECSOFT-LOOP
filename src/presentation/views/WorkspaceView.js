@@ -1,6 +1,8 @@
+import { percent } from '../../application/needs/language.js';
 import { UserAnswer } from '../../domain/entities.js';
 import { card, el, icon, toast } from '../dom.js';
 import { CONFIDENCE_LABELS, STEP_GUIDES } from '../stepGuides.js';
+import { buildConsult, buildNeeds } from './NeedPanel.js';
 import { QuestionForm } from './QuestionForm.js';
 
 const SAMPLE_IDEA = 'Tôi muốn xây dựng phần mềm quản lý học sinh cấp 3.';
@@ -19,12 +21,15 @@ export class WorkspaceView {
    * @param {(idea: string) => void} deps.onAnalyze
    * @param {(answer: UserAnswer) => void} deps.onSubmit
    * @param {() => void} deps.onNew
+   * @param {{ onAnswer: Function, onSkip: Function, onConfirm: Function, onStatement: Function }} deps.needs
+   *   Thao tác trên phần dự đoán mong muốn; tham số cuối luôn là nội dung đang sửa dở.
    */
-  constructor({ steps, onAnalyze, onSubmit, onNew }) {
+  constructor({ steps, onAnalyze, onSubmit, onNew, needs }) {
     this.steps = steps;
     this.onAnalyze = onAnalyze;
     this.onSubmit = onSubmit;
     this.onNew = onNew;
+    this.needs = needs;
     this.root = document.getElementById('workspace');
   }
 
@@ -42,7 +47,13 @@ export class WorkspaceView {
 
     this.root.className = `workspace ${step === 1 ? 'workspace-first' : 'workspace-step'}`;
     if (step === 1) {
-      this.root.replaceChildren(this._ideaInput(session), this._understanding(session), this._firstQuestions(session, prompt));
+      const pending = session?.needs.pending;
+      this.root.replaceChildren(
+        this._ideaInput(session),
+        this._understanding(session),
+        pending ? buildConsult(pending, this._needHandlers()) : this._firstQuestions(session, prompt),
+        ...(session ? [buildNeeds(session, this._needHandlers())] : [])
+      );
       return;
     }
     const middle =
@@ -50,8 +61,15 @@ export class WorkspaceView {
     this.root.replaceChildren(
       this._context(session),
       middle,
-      finalized ? this._finished() : this._decision(prompt)
+      finalized ? this._finished() : this._decision(prompt),
+      buildNeeds(session, { ...this._needHandlers(), readOnly: finalized })
     );
+  }
+
+  /** Gắn phần hiểu ý tưởng đang sửa dở vào mọi thao tác, vì màn hình sẽ được dựng lại sau đó. */
+  _needHandlers() {
+    const draft = () => ({ understanding: this.root.contains(this.understandingInput) ? this.understandingInput.value : '' });
+    return Object.fromEntries(Object.entries(this.needs).map(([name, fn]) => [name, (...args) => fn(...args, draft())]));
   }
 
   _renderStepper(current, finalized) {
@@ -163,7 +181,7 @@ export class WorkspaceView {
 
   _firstQuestions(session, prompt) {
     if (!session || !prompt) {
-      return card('lam', 'help', 'Câu hỏi cần xác nhận', paragraph('Ba câu hỏi ngắn sẽ hiện ở đây để bạn chốt phạm vi, mục đích và cách xử lý khi thiếu thông tin.', 'empty'));
+      return card('lam', 'help', 'Câu hỏi cần xác nhận', paragraph('Hệ thống sẽ hỏi vài câu chọn theo đúng lời bạn vừa nói, rồi đến ba câu chốt phạm vi, mục đích và cách xử lý khi thiếu thông tin.', 'empty'));
     }
     const main = new QuestionForm({
       number: 1,
@@ -185,6 +203,8 @@ export class WorkspaceView {
       'lam',
       'help',
       'Câu hỏi cần xác nhận',
+      prompt.recommendation?.personalized &&
+        el('p', { class: 'why' }, el('strong', {}, `Câu 1 nên chọn ${prompt.recommendation.key}`), prompt.recommendation.reason),
       main.node,
       extras.map(({ form }) => form.node),
       el('button', { type: 'button', id: 'submitAnswerBtn', class: 'btn btn-primary btn-wide', onclick: submit }, 'Xác nhận và sang bước 2')
@@ -231,7 +251,7 @@ export class WorkspaceView {
             el(
               'tr',
               { class: prompt.recommendation?.key === o.key ? 'recommended' : '' },
-              el('th', { scope: 'row' }, el('span', { class: 'opt-key' }, o.key), el('span', {}, o.label)),
+              el('th', { scope: 'row' }, el('span', { class: 'opt-key' }, o.key), el('span', {}, o.label), o.match !== undefined && el('span', { class: 'match' }, `Khớp mong muốn: ${percent(o.match)}`)),
               cell('Phù hợp khi', o.fit || o.example),
               cell('Điểm mạnh', o.pros),
               cell('Cần lưu ý', o.cons)
@@ -260,7 +280,7 @@ export class WorkspaceView {
       card(
         'lam',
         'bulb',
-        recommendation ? `Đề xuất: phương án ${recommendation.key}` : 'Vì sao cần bước này',
+        recommendation ? `${recommendation.personalized ? 'Đề xuất cho khách này' : 'Đề xuất'}: phương án ${recommendation.key}` : 'Vì sao cần bước này',
         paragraph(recommendation?.reason || prompt.explanation, 'proposal')
       ),
       card(

@@ -14,9 +14,52 @@ Yêu cầu: Trả về DUY NHẤT một JSON object hợp lệ bằng tiếng Vi
 - Nếu là *_prompt: trả về {"question": "...", "explanation": "...", "options": [{"key":"A","label":"...","fit":"phù hợp khi nào","pros":"điểm mạnh","cons":"điểm cần lưu ý"},{"key":"B",...},{"key":"C",...},{"key":"D","label":"Phương án khác"}], "recommendation": {"key":"A|B|C","reason":"vì sao nên chọn"}}.
   Mỗi phương án A, B, C nên có thêm "supports": {"<khía cạnh>": "<giá trị>"} cho biết nó phục vụ mong muốn nào của khách, chỉ dùng từ vựng này: ${NEED_VOCABULARY}. Không chắc thì bỏ qua "supports".
   document.customerNeeds là mong muốn của khách (confirmed=false nghĩa là mới dự đoán), document.clarifications là điều khách đã nói rõ. Hãy đặt câu hỏi và phương án bám theo các điều đó.
+- Nếu là step_N_apply: "chosen" là phương án khách đã chọn, hãy ghi nó vào đặc tả:
+  step_1_apply: {"projectTitle":"tên dự án ngắn","scope":"phạm vi"}.
+  step_2_apply: {"actors":["tên vai trò"]}. step_3_apply: {"features":["tên chức năng ngắn"]}.
+  step_4_apply: {"ruleId":"BR-01","ruleTitle":"...","statement":"quy tắc nghiệp vụ"}.
+  step_5_apply: {"architectureChoice":"...","architectureRationale":"...","dataStorageChoice":"..."}.
+  step_6_apply: {"useCases":[{"id":"UC-01","name":"...","actor":"một hoặc nhiều vai trò trong document.actors, cách nhau bằng dấu phẩy","trigger":"...","mainFlow":"1. ... 2. ...","acceptanceCriteria":["Given ..., When ..., Then ..."]}],"apiEndpoints":["GET /api/... — mô tả"],"uiScreens":["..."],"nonFunctionalRequirements":["..."]}. Mọi phần tử của apiEndpoints, uiScreens, nonFunctionalRequirements là chuỗi.
+  step_7_apply: {"addedNfr":"..."} nếu lựa chọn yêu cầu bổ sung ràng buộc, ngược lại {}.
 - Nếu là extract_signals: đọc "text" là lời khách, trả về {"signals": [{"dimension":"...","value":"...","strength":"strong|medium|weak","quote":"..."}]}. Chỉ dùng dimension và value có trong "dimensions". "quote" phải chép nguyên văn một cụm trong "text". Khách không nhắc tới thì không đưa vào. Không suy diễn về tâm lý hay đời tư của khách.
 - Nếu là phrase_question: viết lại "template" cho hợp lĩnh vực và cách nói của khách, trả về {"question":"...","options":["..."]}. Giữ đúng số lượng, thứ tự và ý nghĩa của options; thay hết các chỗ trong ngoặc nhọn; câu ngắn, không dùng thuật ngữ kỹ thuật.
 - Nếu là judge_evaluate: trả về {"issues": [{"id":"...", "severity":"HIGH|MEDIUM|LOW", "targetRef":"...", "description":"...", "suggestion":"..."}]} (mảng rỗng nếu không có lỗi thêm).`;
+}
+
+const isText = (v) => typeof v === 'string' && v.trim() !== '';
+const isTextList = (v) => Array.isArray(v) && v.every(isText);
+const isFilledTextList = (v) => isTextList(v) && v.length > 0;
+const optional = (check) => (v) => v === undefined || v === null || check(v);
+
+/** Phần tối thiểu mà các bước cần. LLM trả thiếu hoặc sai kiểu thì không được đưa vào đặc tả. */
+const RESULT_SHAPES = Object.freeze({
+  step_1_apply: { projectTitle: optional(isText), scope: optional(isText) },
+  step_2_apply: { actors: isFilledTextList },
+  step_3_apply: { features: isFilledTextList },
+  step_4_apply: { statement: isText, ruleId: optional(isText), ruleTitle: optional(isText) },
+  step_5_apply: { architectureChoice: isText, architectureRationale: optional(isText), dataStorageChoice: optional(isText) },
+  step_6_apply: {
+    useCases: (v) =>
+      Array.isArray(v) &&
+      v.length > 0 &&
+      v.every((u) => u && [u.id, u.name, u.actor, u.trigger, u.mainFlow].every(isText) && isTextList(u.acceptanceCriteria)),
+    apiEndpoints: optional(isTextList),
+    uiScreens: optional(isTextList),
+    nonFunctionalRequirements: optional(isTextList),
+  },
+  step_7_apply: { addedNfr: optional(isText) },
+  judge_evaluate: { issues: (v) => Array.isArray(v) && v.every((i) => i && isText(i.description)) },
+});
+const PROMPT_SHAPE = Object.freeze({
+  question: isText,
+  options: (v) =>
+    Array.isArray(v) && v.every((o) => o && isText(o.label)) && v.map((o) => o.key).join() === 'A,B,C,D',
+});
+
+export function hasExpectedShape(taskType, result) {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return false;
+  const shape = /^step_\d_prompt$/.test(taskType) ? PROMPT_SHAPE : RESULT_SHAPES[taskType] || {};
+  return Object.entries(shape).every(([field, check]) => check(result[field]));
 }
 
 /**
@@ -260,79 +303,113 @@ export class DemoRuleBasedProvider extends ILLMProvider {
   }
 }
 
-export class GeminiLLMProvider extends ILLMProvider {
-  constructor({ apiKey, model = 'gemini-2.0-flash' }) {
+export const GEMINI_MODEL = 'gemini-3.8-flash';
+const REQUEST_TIMEOUT_MS = 60000;
+
+/** Lỗi gọi AI kèm lời giải thích cho người dùng, không bao giờ chứa API key. */
+class LLMRequestError extends Error {}
+
+function explainStatus(status, model) {
+  if (status === 400 || status === 401 || status === 403) return 'API key không đúng, hoặc không được phép dùng mô hình này';
+  if (status === 404) return `không tìm thấy mô hình ${model}`;
+  if (status === 429) return 'đã hết lượt gọi của API key, hãy chờ một lát';
+  return `máy chủ AI báo lỗi ${status}`;
+}
+
+/**
+ * Template Method cho các AI gọi qua mạng: lớp con chỉ cần biết cách gửi yêu cầu và lấy chữ trả về.
+ * Khi AI không dùng được thì trả lời bằng Demo để vòng hỏi không đứt, và báo lý do qua onFallback.
+ */
+class RemoteLLMProvider extends ILLMProvider {
+  constructor({ model, onFallback = () => {} }) {
     super();
-    this.apiKey = apiKey;
     this.model = model;
+    this._onFallback = onFallback;
     this._fallback = new DemoRuleBasedProvider();
+  }
+
+  async completeStructured(taskType, payload) {
+    try {
+      const result = this._parse(await this._send(buildInstruction(taskType, payload)));
+      if (!hasExpectedShape(taskType, result)) throw new LLMRequestError('AI trả lời không đúng khuôn');
+      return result;
+    } catch (error) {
+      this._onFallback(this._explain(error));
+      return this._fallback.completeStructured(taskType, payload);
+    }
+  }
+
+  /** @returns {Promise<string>} Phần chữ JSON do AI trả về. */
+  async _send(prompt) {
+    throw new Error('RemoteLLMProvider._send must be implemented');
+  }
+
+  async _post(url, headers, body) {
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!resp.ok) throw new LLMRequestError(explainStatus(resp.status, this.model));
+    return resp.json();
+  }
+
+  _parse(text) {
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new LLMRequestError('AI trả lời không đúng khuôn');
+    }
+  }
+
+  _explain(error) {
+    if (error instanceof LLMRequestError) return error.message;
+    return error?.name === 'TimeoutError' ? 'AI trả lời quá lâu' : 'không kết nối được tới máy chủ AI';
+  }
+}
+
+export class GeminiLLMProvider extends RemoteLLMProvider {
+  constructor({ apiKey, model = GEMINI_MODEL, onFallback }) {
+    super({ model, onFallback });
+    this.apiKey = apiKey;
   }
 
   get providerName() {
     return `Google Gemini (${this.model})`;
   }
 
-  async completeStructured(taskType, payload) {
-    if (!this.apiKey) {
-      return this._fallback.completeStructured(taskType, payload);
-    }
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
-    const prompt = buildInstruction(taskType, payload);
-
-    try {
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: 'application/json' },
-        }),
-      });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-      return JSON.parse(text);
-    } catch {
-      return this._fallback.completeStructured(taskType, payload);
-    }
+  async _send(prompt) {
+    if (!this.apiKey) throw new LLMRequestError('chưa nhập API key');
+    const data = await this._post(
+      `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent`,
+      { 'x-goog-api-key': this.apiKey },
+      { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json' } }
+    );
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    return parts.filter((p) => p.text && !p.thought).map((p) => p.text).join('');
   }
 }
 
-export class OpenAICompatibleProvider extends ILLMProvider {
-  constructor({ baseUrl = 'http://localhost:11434/v1', apiKey = 'ollama', model = 'qwen3.6:27b' }) {
-    super();
+export class OpenAICompatibleProvider extends RemoteLLMProvider {
+  constructor({ baseUrl = 'http://localhost:11434/v1', apiKey = 'ollama', model = 'qwen3.6:27b', onFallback }) {
+    super({ model, onFallback });
     this.baseUrl = baseUrl.replace(/\/$/, '');
     this.apiKey = apiKey;
-    this.model = model;
-    this._fallback = new DemoRuleBasedProvider();
   }
 
   get providerName() {
     return `OpenAI-Compatible (${this.model})`;
   }
 
-  async completeStructured(taskType, payload) {
-    const prompt = buildInstruction(taskType, payload);
-    try {
-      const resp = await fetch(`${this.baseUrl}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${this.apiKey}`,
-        },
-        body: JSON.stringify({
-          model: this.model,
-          messages: [{ role: 'user', content: prompt }],
-          response_format: { type: 'json_object' },
-        }),
-      });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
-      const text = data?.choices?.[0]?.message?.content || '{}';
-      return JSON.parse(text);
-    } catch {
-      return this._fallback.completeStructured(taskType, payload);
-    }
+  async _send(prompt) {
+    if (!this.apiKey) throw new LLMRequestError('chưa nhập API key');
+    const data = await this._post(
+      `${this.baseUrl}/chat/completions`,
+      { Authorization: `Bearer ${this.apiKey}` },
+      { model: this.model, messages: [{ role: 'user', content: prompt }], response_format: { type: 'json_object' } }
+    );
+    return data?.choices?.[0]?.message?.content || '';
   }
 }
 
@@ -340,13 +417,14 @@ export class LLMProviderFactory {
   static create(config = { type: 'demo' }) {
     switch (config.type) {
       case 'gemini':
-        return new GeminiLLMProvider({ apiKey: config.apiKey, model: config.model || 'gemini-2.0-flash' });
+        return new GeminiLLMProvider({ apiKey: config.apiKey, model: config.model, onFallback: config.onFallback });
       case 'openai':
       case 'ollama':
         return new OpenAICompatibleProvider({
           baseUrl: config.baseUrl || (config.type === 'ollama' ? 'http://localhost:11434/v1' : 'https://api.openai.com/v1'),
-          apiKey: config.apiKey || 'ollama',
+          apiKey: config.type === 'ollama' ? 'ollama' : config.apiKey || '',
           model: config.model || (config.type === 'ollama' ? 'qwen3.6:27b' : 'gpt-4o-mini'),
+          onFallback: config.onFallback,
         });
       case 'demo':
       default:

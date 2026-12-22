@@ -3,6 +3,7 @@ import { IllustrationRegistry } from '../application/illustrations/Illustrators.
 import { JudgeRegistry } from '../application/judges/AIJudges.js';
 import { SpecLoopOrchestrator } from '../application/SpecLoopOrchestrator.js';
 import { StepFactory } from '../application/steps/StepHandlers.js';
+import { AiSettingsStore } from '../infrastructure/AiSettingsStore.js';
 import { LLMProviderFactory } from '../infrastructure/LLMProviders.js';
 import { MarkdownExporter } from '../infrastructure/MarkdownExporter.js';
 import { createBrowserRepository } from '../infrastructure/Repositories.js';
@@ -28,7 +29,9 @@ class AppController {
     this.stepFactory = new StepFactory();
     this.judgeRegistry = new JudgeRegistry();
     this.exporter = new MarkdownExporter();
-    this.orchestrator = this._buildOrchestrator({ type: 'demo' });
+    this.aiStore = new AiSettingsStore();
+    this.aiSettings = this.aiStore.load();
+    this._applyAi();
 
     this.session = null;
     this.prompt = null;
@@ -91,16 +94,47 @@ class AppController {
     });
   }
 
+  _changeKey(key) {
+    const { [this.aiSettings.type]: _old, ...others } = this.aiSettings.keys;
+    this._changeAi({ keys: key ? { ...others, [this.aiSettings.type]: key } : others });
+  }
+
+  _changeAi(changes) {
+    this.aiSettings = { ...this.aiSettings, ...changes };
+    if (!this.aiStore.save(this.aiSettings)) toast('Trình duyệt không cho lưu. Key chỉ dùng được đến khi tải lại trang.');
+    this._applyAi();
+  }
+
+  /** Dùng nguồn AI đang chọn và vẽ lại khung chọn AI cho khớp. */
+  _applyAi() {
+    const { type, remember, keys } = this.aiSettings;
+    const needsKey = type === 'gemini' || type === 'openai';
+    const apiKey = keys[type] || '';
+    $('providerSelect').value = type;
+    $('apiKeyInput').value = apiKey;
+    $('rememberKey').checked = remember;
+    $('apiKeyWrap').classList.toggle('hidden', !needsKey);
+    $('forgetKeyBtn').classList.toggle('hidden', !apiKey);
+    $('keyHint').textContent = remember
+      ? 'Key được lưu trên trình duyệt này cho đến khi bạn xóa. Đừng chọn khi dùng máy chung.'
+      : 'Key còn khi tải lại trang và mất khi đóng thẻ này.';
+    const name = $('providerSelect').selectedOptions[0].dataset.short;
+    $('aiLabel').textContent = `AI: ${name}${needsKey && !apiKey ? ' (chưa có key)' : ''}`;
+    this.orchestrator = this._buildOrchestrator({
+      type,
+      apiKey,
+      onFallback: (reason) => toast(`${name} chưa dùng được: ${reason}. Nội dung vừa rồi do Demo soạn.`),
+    });
+  }
+
   _bindEvents() {
-    const applyProvider = () => {
-      const select = $('providerSelect');
-      const type = select.value;
-      $('apiKeyWrap').classList.toggle('hidden', type === 'demo' || type === 'ollama');
-      $('aiLabel').textContent = `AI: ${select.selectedOptions[0].dataset.short}`;
-      this.orchestrator = this._buildOrchestrator({ type, apiKey: $('apiKeyInput').value.trim() });
-    };
-    $('providerSelect').addEventListener('change', applyProvider);
-    $('apiKeyInput').addEventListener('change', applyProvider);
+    $('providerSelect').addEventListener('change', (e) => this._changeAi({ type: e.target.value }));
+    $('apiKeyInput').addEventListener('change', (e) => this._changeKey(e.target.value.trim()));
+    $('rememberKey').addEventListener('change', (e) => this._changeAi({ remember: e.target.checked }));
+    $('forgetKeyBtn').addEventListener('click', () => {
+      this._changeKey('');
+      toast('Đã xóa API key khỏi trình duyệt này.');
+    });
     document.addEventListener('click', (e) => {
       if (!$('aiMenu').contains(e.target)) $('aiMenu').open = false;
     });

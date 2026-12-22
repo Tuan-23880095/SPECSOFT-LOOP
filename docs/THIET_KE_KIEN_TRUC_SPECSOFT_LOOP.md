@@ -29,6 +29,25 @@ Thay vì chọn Microservices gây phức tạp vận hành không cần thiết
 - `views/QuestionForm`, `JudgePanel`, `SpecView`, `LibraryViews`: mỗi view một trách nhiệm hiển thị.
 - `dom.js`: tạo phần tử bằng text node, nên nội dung từ người dùng hay AI không bị hiểu thành HTML.
 
+### 1.1c. Hình minh họa cho khách hàng
+Hình được vẽ lại từ `SpecDocument` sau mỗi quyết định, chạy hoàn toàn trên trình duyệt, không gọi AI:
+
+`SpecDocument` → `IIllustrator` (Application) → `Scene` (Domain, chỉ là dữ liệu nét vẽ) → `SvgSceneRenderer` (Infrastructure) → `IllustrationPanel` (Presentation)
+
+| Hình | Dữ liệu dùng | Có từ bước |
+| :--- | :--- | :---: |
+| Bức tranh tổng thể | scope, actors, features, keyProblems | 1 |
+| Phác thảo màn hình | features, sau bước 6 là uiScreens | 3 |
+| Quy tắc xử lý | businessRules | 4 |
+| Bên trong hệ thống | architectureChoice, dataStorageChoice | 5 |
+| Ai làm việc gì (sơ đồ Use Case) | useCases, actors | 6 |
+| Từng bước sử dụng | useCases.mainFlow | 6 |
+
+- Phần chưa chốt được vẽ nét đứt kèm chữ "Chưa chốt", không tự điền.
+- **Strategy + Registry**: mỗi loại hình là một `IIllustrator`; thêm hình mới chỉ cần đăng ký vào `IllustrationRegistry` (OCP).
+- **Builder**: `SceneBuilder` dựng hình từ khối quen thuộc (hộp, người, mũi tên) và tự ngắt dòng chữ.
+- Quy tắc nghiệp vụ được nhận dạng theo từ khóa (chờ duyệt, bị khóa, sửa tự do); câu không khớp mẫu nào thì chỉ hiện nguyên văn.
+
 Bước 1 có thêm `IdeaAnalyzer` (tầng Application): hệ thống nói lại cách hiểu ý tưởng để người dùng xác nhận hoặc sửa trước khi vào vòng hỏi đáp.
 
 ### 1.2. Lý do lựa chọn (phù hợp ngữ cảnh)

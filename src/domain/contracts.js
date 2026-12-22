@@ -124,3 +124,42 @@ export class ISpecExporter {
     throw new Error('ISpecExporter.export must be implemented');
   }
 }
+
+export class IIllustrator {
+  /** @returns {string} */
+  get id() {
+    throw new Error('IIllustrator.id must be implemented');
+  }
+
+  /** @returns {string} */
+  get title() {
+    throw new Error('IIllustrator.title must be implemented');
+  }
+
+  /**
+   * Bản đặc tả đã đủ dữ liệu để vẽ hình này chưa.
+   * @param {import('./entities.js').SpecDocument} document
+   * @returns {boolean}
+   */
+  canDraw(document) {
+    throw new Error('IIllustrator.canDraw must be implemented');
+  }
+
+  /**
+   * @param {import('./entities.js').SpecDocument} document
+   * @returns {import('./Scene.js').Scene}
+   */
+  draw(document) {
+    throw new Error('IIllustrator.draw must be implemented');
+  }
+}
+
+export class ISceneRenderer {
+  /**
+   * @param {import('./Scene.js').Scene} scene
+   * @returns {string}
+   */
+  render(scene) {
+    throw new Error('ISceneRenderer.render must be implemented');
+  }
+}

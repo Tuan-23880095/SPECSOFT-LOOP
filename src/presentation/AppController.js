@@ -1,11 +1,14 @@
 import { EventBus } from '../application/EventBus.js';
+import { IllustrationRegistry } from '../application/illustrations/Illustrators.js';
 import { JudgeRegistry } from '../application/judges/AIJudges.js';
 import { SpecLoopOrchestrator } from '../application/SpecLoopOrchestrator.js';
 import { StepFactory } from '../application/steps/StepHandlers.js';
 import { LLMProviderFactory } from '../infrastructure/LLMProviders.js';
 import { MarkdownExporter } from '../infrastructure/MarkdownExporter.js';
 import { createBrowserRepository } from '../infrastructure/Repositories.js';
+import { SvgSceneRenderer } from '../infrastructure/SvgSceneRenderer.js';
 import { el, toast } from './dom.js';
+import { IllustrationPanel } from './views/IllustrationPanel.js';
 import { JudgePanel } from './views/JudgePanel.js';
 import { renderProjects, renderVersions } from './views/LibraryViews.js';
 import { SpecView } from './views/SpecView.js';
@@ -57,6 +60,12 @@ class AppController {
       onResolve: (issue) => this._run(() => this.orchestrator.resolveIssue(this.session.id, issue.id, issue.suggestion)),
     });
     this.specView = new SpecView({ exporter: this.exporter });
+    this.illustrationPanel = new IllustrationPanel({
+      root: $('illustrations'),
+      dialog: $('presentation'),
+      registry: new IllustrationRegistry(),
+      renderer: new SvgSceneRenderer(),
+    });
 
     $('helpSteps').append(...steps.map((s) => el('li', {}, s.stepTitle)));
     $('helpJudges').append(...judges.flatMap((j) => [el('dt', {}, j.judgeName), el('dd', {}, j.focusArea)]));
@@ -183,7 +192,9 @@ class AppController {
     // Bước 1 chưa có gì để đọc lại, nên phần đặc tả chỉ hiện sau quyết định đầu tiên.
     const hasSpec = Boolean(session?.decisions.length);
     $('lower').classList.toggle('hidden', !hasSpec);
+    $('illustrations').classList.toggle('hidden', !hasSpec);
     if (!hasSpec) return;
+    this.illustrationPanel.render(session);
     this.specView.render(session);
     const docked = session.currentStep !== 7;
     $('judgeDock').replaceChildren(...(docked ? [judgeCard] : []));

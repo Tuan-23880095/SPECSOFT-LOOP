@@ -16,7 +16,7 @@ import { WorkspaceView } from './views/WorkspaceView.js';
 
 const $ = (id) => document.getElementById(id);
 const VIEWS = ['trang-chu', 'du-an', 'lich-su', 'tro-giup'];
-const SESSION_EVENTS = ['session:started', 'spec:updated', 'judges:completed', 'issue:resolved', 'spec:finalized'];
+const SESSION_EVENTS = ['session:started', 'needs:updated', 'spec:updated', 'judges:completed', 'issue:resolved', 'spec:finalized'];
 
 /**
  * Presentation Controller: nối các view với SpecLoopOrchestrator, không chứa quy tắc nghiệp vụ.
@@ -42,6 +42,17 @@ class AppController {
       onAnalyze: (idea) => this._run(() => this._analyze(idea)),
       onSubmit: (answer) => this._run(() => this._submit(answer)),
       onNew: () => this._newProject(),
+      needs: {
+        onAnswer: (answer, draft) => this._changeNeeds((id) => this.orchestrator.answerConsult(id, answer, draft)),
+        onSkip: (draft) => this._changeNeeds((id) => this.orchestrator.skipConsult(id, draft)),
+        onConfirm: (choice, draft) => this._changeNeeds((id) => this.orchestrator.confirmNeed(id, choice, draft)),
+        onStatement: (text, draft) =>
+          this._changeNeeds(async (id) => {
+            const update = await this.orchestrator.addStatement(id, text, draft);
+            toast(update.result ? 'Đã cập nhật dự đoán theo lời vừa ghi.' : 'Đã ghi lại lời này, nhưng chưa rút được dự đoán mới.');
+            return update;
+          }),
+      },
     });
     this.judgePanel = new JudgePanel({
       judges,
@@ -138,6 +149,13 @@ class AppController {
     const { prompt } = await this.orchestrator.startSession(idea, { reuseSessionId: this.session?.id });
     this.prompt = prompt;
     this.selectedVersion = null;
+  }
+
+  _changeNeeds(action) {
+    return this._run(async () => {
+      const { prompt } = await action(this.session.id);
+      this.prompt = prompt;
+    });
   }
 
   async _submit(answer) {

@@ -86,6 +86,22 @@ export class ILLMProvider {
   }
 }
 
+export class IQuestionStrategy {
+  /** @returns {string} */
+  get key() {
+    throw new Error('IQuestionStrategy.key must be implemented');
+  }
+
+  /**
+   * Đề xuất câu hỏi tư vấn kế tiếp, hoặc null nếu chiến lược này chưa có gì đáng hỏi.
+   * @param {import('./needs.js').NeedProfile} profile
+   * @returns {{ strategy: string, topic: string, label: string, question: string, options: object[], why: string } | null}
+   */
+  propose(profile) {
+    throw new Error('IQuestionStrategy.propose must be implemented');
+  }
+}
+
 export class ISpecRepository {
   /** @param {import('./entities.js').SpecSession} session */
   async save(session) {

@@ -1,5 +1,6 @@
 import { SessionStatus, SpecSession } from '../domain/entities.js';
 import { IdeaAnalyzer } from './IdeaAnalyzer.js';
+import { NeedAdvisor } from './needs/NeedAdvisor.js';
 
 /**
  * Application Service điều phối vòng lặp SPECSOFT LOOP.
@@ -15,8 +16,9 @@ export class SpecLoopOrchestrator {
    * @param {import('./EventBus.js').EventBus} deps.eventBus
    * @param {import('../domain/contracts.js').ISpecExporter} deps.exporter
    * @param {IdeaAnalyzer} [deps.ideaAnalyzer]
+   * @param {NeedAdvisor} [deps.needAdvisor]
    */
-  constructor({ repository, llmProvider, stepFactory, judgeRegistry, eventBus, exporter, ideaAnalyzer = new IdeaAnalyzer() }) {
+  constructor({ repository, llmProvider, stepFactory, judgeRegistry, eventBus, exporter, ideaAnalyzer = new IdeaAnalyzer(), needAdvisor = new NeedAdvisor() }) {
     this.repo = repository;
     this.llm = llmProvider;
     this.stepFactory = stepFactory;
@@ -24,6 +26,7 @@ export class SpecLoopOrchestrator {
     this.eventBus = eventBus;
     this.exporter = exporter;
     this.ideaAnalyzer = ideaAnalyzer;
+    this.needAdvisor = needAdvisor;
     /** @type {Map<string, import('../domain/entities.js').StepPrompt>} */
     this._promptCache = new Map();
   }
@@ -43,6 +46,7 @@ export class SpecLoopOrchestrator {
     session.analysis = await this.ideaAnalyzer.analyze(session.rawIdea, this.llm);
     session.document.understanding = session.analysis.summary;
     session.document.keyProblems = session.analysis.problems;
+    await this.needAdvisor.begin(session, this.llm);
     await this.repo.save(session);
     const prompt = await this.getCurrentPrompt(session.id);
     this.eventBus.publish('session:started', { session, prompt });
@@ -64,7 +68,41 @@ export class SpecLoopOrchestrator {
     const handler = this.stepFactory.getHandler(session.currentStep);
     const prompt = await handler.generatePrompt(session, this.llm);
     this._promptCache.set(`${sessionId}:${session.currentStep}`, prompt);
-    return prompt;
+    return this.needAdvisor.advise(prompt, session.needs);
+  }
+
+  /** Trả lời câu hỏi tư vấn đang chờ, rồi chọn câu kế tiếp. */
+  async answerConsult(sessionId, answer, draft) {
+    return this._updateNeeds(sessionId, draft, (session) => this.needAdvisor.answer(session, answer, this.llm));
+  }
+
+  /** Khách nói thêm bằng lời tự do. `result` là số tín hiệu mới đọc được. */
+  async addStatement(sessionId, text, draft) {
+    return this._updateNeeds(sessionId, draft, (session) => this.needAdvisor.addStatement(session, text, this.llm));
+  }
+
+  async confirmNeed(sessionId, { dimension, value }, draft) {
+    return this._updateNeeds(sessionId, draft, (session) => this.needAdvisor.confirm(session, dimension, value, this.llm));
+  }
+
+  async skipConsult(sessionId, draft) {
+    return this._updateNeeds(sessionId, draft, (session) => this.needAdvisor.skip(session));
+  }
+
+  /**
+   * Cập nhật hồ sơ mong muốn rồi xếp hạng lại phương án của câu hỏi hiện tại.
+   * `draft.understanding` là phần hiểu ý tưởng khách đang sửa dở, lưu cùng để không bị mất.
+   */
+  async _updateNeeds(sessionId, { understanding = '' } = {}, change) {
+    const session = await this.repo.findById(sessionId);
+    if (!session) throw new Error(`Không tìm thấy phiên ${sessionId}`);
+    if (understanding.trim()) session.document.understanding = understanding.trim();
+    const result = await change(session);
+    await this.repo.save(session);
+    const cached = this._promptCache.get(`${sessionId}:${session.currentStep}`);
+    const prompt = cached ? this.needAdvisor.advise(cached, session.needs) : await this.getCurrentPrompt(sessionId);
+    this.eventBus.publish('needs:updated', { session, prompt });
+    return { session, prompt, result };
   }
 
   async submitAnswer(sessionId, userAnswer) {
@@ -80,6 +118,10 @@ export class SpecLoopOrchestrator {
     for (const decision of handler.collectDecisions(lastPrompt, userAnswer)) {
       session.recordDecision(decision);
     }
+    if (stepNum === 1) {
+      for (const a of session.needs.asked) session.recordDecision({ ...a, stepNumber: 1 });
+    }
+    await this.needAdvisor.learnFromChoice(session, lastPrompt, userAnswer, this.llm);
     session.recordVersion(`Hoàn thành bước ${stepNum}: ${handler.stepTitle}`);
 
     if (stepNum < 8) {

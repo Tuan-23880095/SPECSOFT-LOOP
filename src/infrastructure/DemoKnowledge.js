@@ -1,11 +1,18 @@
+import { phrasePattern } from '../application/needs/language.js';
+
 /**
  * Tri thức dựng sẵn cho Demo Mode: nhận diện lĩnh vực theo từ khóa và
  * phần đối sánh phương án của từng bước. Không gọi mạng.
  */
 
+/** So nguyên từ, để "kho" không khớp với "khoa", "không". Bỏ cờ g vì test() với cờ g nhớ vị trí cũ. */
+const words = (source) => new RegExp(phrasePattern(source).source, 'iu');
+const SCHOOL = words('học sinh|(?<!(?:môi|thị|công|quảng|hiện|chủ) )trường|(?<!(?:địa|thời|quan|ưu|nhược|đặc|trọng) )điểm(?! bán)|cấp 3|thpt|phụ huynh');
+export const isSchoolIdea = (idea = '') => SCHOOL.test(idea.normalize('NFC'));
+
 const DOMAINS = [
   {
-    pattern: /học sinh|trường|điểm|cấp 3|thpt/i,
+    pattern: SCHOOL,
     topics: ['Giáo dục', 'Quản lý học sinh', 'Phân quyền'],
     goal: 'gom hồ sơ, điểm số và chuyên cần của học sinh về một nơi, mỗi vai trò chỉ thấy phần dữ liệu của mình',
     problems: [
@@ -15,7 +22,7 @@ const DOMAINS = [
     ],
   },
   {
-    pattern: /bán hàng|cửa hàng|shop|đơn hàng|thương mại|kho/i,
+    pattern: words('bán hàng|cửa hàng|shop|đơn hàng|thương mại|kho'),
     topics: ['Bán hàng', 'Đơn hàng', 'Tồn kho'],
     goal: 'theo dõi trọn vòng đời đơn hàng, từ lúc đặt đến lúc giao, và giữ số tồn kho khớp thực tế',
     problems: [
@@ -25,7 +32,7 @@ const DOMAINS = [
     ],
   },
   {
-    pattern: /đặt lịch|đặt phòng|đặt chỗ|lịch hẹn|phòng khám|bệnh/i,
+    pattern: words('đặt lịch|đặt phòng|đặt chỗ|lịch hẹn|phòng khám|bệnh nhân|bệnh viện|khám bệnh'),
     topics: ['Đặt lịch', 'Lịch hẹn', 'Thông báo'],
     goal: 'cho người dùng tự chọn khung giờ còn trống và giúp bên cung cấp dịch vụ quản lý lịch không bị trùng',
     problems: [
@@ -35,7 +42,7 @@ const DOMAINS = [
     ],
   },
   {
-    pattern: /nghiên cứu|paper|bài báo|prompt|llm|trích xuất/i,
+    pattern: words('nghiên cứu|paper|bài báo|prompt|llm|trích xuất'),
     topics: ['Nghiên cứu AI', 'Trích xuất thông tin', 'Kiểm chứng nguồn'],
     goal: 'xử lý tài liệu nguồn bằng AI, đồng thời giữ được bằng chứng để người dùng kiểm tra lại từng kết quả',
     problems: [
@@ -57,7 +64,7 @@ const GENERIC = {
 };
 
 export function analyzeIdeaOffline(idea) {
-  const domain = DOMAINS.find((d) => d.pattern.test(idea));
+  const domain = DOMAINS.find((d) => d.pattern.test(idea.normalize('NFC')));
   const { topics, goal, problems } = domain || GENERIC;
   const wish = idea
     .trim()
@@ -73,6 +80,27 @@ export function analyzeIdeaOffline(idea) {
     confidence,
     topics,
   };
+}
+
+/** [chức năng, vai trò làm việc đó, xếp theo mức phù hợp]. Dòng cụ thể đứng trước dòng chung. */
+const RESPONSIBILITIES = [
+  ['điểm danh|chuyên cần', ['giáo viên']],
+  ['thời khóa biểu', ['giáo vụ', 'ban giám hiệu']],
+  ['báo cáo|thống kê|bảng điều khiển|phân quyền|danh mục', ['ban giám hiệu', 'quản trị|admin']],
+  ['hồ sơ', ['giáo vụ', 'giáo viên', 'nhân viên']],
+  ['tự phục vụ|cổng người dùng', ['khách hàng', 'người dùng']],
+  ['điểm|thông báo phụ huynh', ['giáo viên']],
+  ['quy trình|nhập liệu|tra cứu|thông báo|đơn hàng|tồn kho', ['nhân viên', 'người dùng']],
+].map(([feature, roles]) => ({ feature: words(feature), roles: roles.map(words) }));
+
+/** Vai trò hợp lý nhất cho một chức năng; không có quy tắc nào khớp thì để vai trò đầu tiên. */
+export function actorFor(feature, actors) {
+  const rule = RESPONSIBILITIES.find((r) => r.feature.test(feature));
+  for (const role of rule?.roles || []) {
+    const actor = actors.find((a) => role.test(a));
+    if (actor) return actor;
+  }
+  return actors[0];
 }
 
 /** Mỗi dòng: [phù hợp khi, điểm mạnh, điểm cần lưu ý] cho phương án A, B, C. */

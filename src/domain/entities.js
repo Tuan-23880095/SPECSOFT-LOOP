@@ -1,3 +1,5 @@
+import { NeedProfile } from './needs.js';
+
 /**
  * Domain Entities & Value Objects cho SPECSOFT LOOP.
  * Không phụ thuộc framework, browser API hay database.
@@ -88,10 +90,10 @@ export class StepPrompt {
     this.stepTitle = stepTitle;
     this.question = question;
     this.explanation = explanation;
-    // Array<{ key: 'A'|'B'|'C'|'D', label: string, example?: string, fit?: string, pros?: string, cons?: string }>
+    // Array<{ key: 'A'|'B'|'C'|'D', label: string, example?: string, supports?: Record<string, string>, match?: number, fit?: string, pros?: string, cons?: string }>
     this.options = options;
     this.allowCustom = allowCustom;
-    this.recommendation = recommendation; // { key: string, reason: string } | null
+    this.recommendation = recommendation; // { key: string, reason: string, personalized?: boolean } | null
     this.extraQuestions = extraQuestions; // Array<{ id, question, example, options }>
   }
 }
@@ -120,6 +122,8 @@ export class SpecDocument {
     this.keyProblems = initial.keyProblems || [];
     this.specPurpose = initial.specPurpose || '';
     this.missingInfoPolicy = initial.missingInfoPolicy || '';
+    this.customerNeeds = initial.customerNeeds || []; // NeedProfile.toSpec()
+    this.clarifications = initial.clarifications || []; // { topic, label, text }[]
     this.scope = initial.scope || '';
     this.actors = initial.actors || [];
     this.features = initial.features || [];
@@ -155,6 +159,7 @@ export class SpecSession {
     judgeIssues = [],
     judgeRounds = 0,
     analysis = null,
+    needs = null,
     versions = [],
     createdAt = new Date().toISOString(),
     updatedAt = new Date().toISOString(),
@@ -168,6 +173,7 @@ export class SpecSession {
     this.judgeIssues = judgeIssues.map((i) => (i instanceof JudgeIssue ? i : new JudgeIssue(i)));
     this.judgeRounds = judgeRounds;
     this.analysis = analysis ? new IdeaAnalysis(analysis) : null;
+    this.needs = new NeedProfile(needs || {});
     this.versions = versions.map((v) => new SpecVersion(v));
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;

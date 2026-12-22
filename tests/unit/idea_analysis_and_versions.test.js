@@ -5,7 +5,7 @@ import { IdeaAnalyzer } from '../../src/application/IdeaAnalyzer.js';
 import { JudgeRegistry } from '../../src/application/judges/AIJudges.js';
 import { SpecLoopOrchestrator } from '../../src/application/SpecLoopOrchestrator.js';
 import { StepFactory } from '../../src/application/steps/StepHandlers.js';
-import { UserAnswer } from '../../src/domain/entities.js';
+import { SpecSession, UserAnswer } from '../../src/domain/entities.js';
 import { DemoRuleBasedProvider } from '../../src/infrastructure/LLMProviders.js';
 import { MarkdownExporter } from '../../src/infrastructure/MarkdownExporter.js';
 import { InMemorySpecRepository, LocalStorageSpecRepository } from '../../src/infrastructure/Repositories.js';

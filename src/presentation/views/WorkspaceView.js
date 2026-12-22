@@ -151,7 +151,8 @@ export class WorkspaceView {
       session?.analysis?.topics.length
         ? tagList(session.analysis.topics)
         : el('button', { type: 'button', class: 'btn btn-quiet', onclick: () => { input.value = SAMPLE_IDEA; input.focus(); } }, 'Dùng ví dụ mẫu'),
-      el('button', { type: 'button', id: 'startBtn', class: 'btn btn-primary btn-wide', onclick: analyze }, icon('search'), session ? 'Phân tích lại ý tưởng' : 'Phân tích ý tưởng')
+      el('button', { type: 'button', id: 'startBtn', class: 'btn btn-primary btn-wide', onclick: analyze }, icon('search'), session ? 'Phân tích lại ý tưởng' : 'Phân tích ý tưởng'),
+      el('p', { class: 'hint' }, 'Dự án được lưu trên trình duyệt này và trên máy chủ, chủ trang có thể xem lại. Đừng nhập thông tin mật.')
     );
   }
 

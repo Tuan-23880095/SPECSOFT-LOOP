@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 // Chạy: npm run test:server (cần PHP >= 8.1, không gọi mạng).
+require __DIR__ . '/../../api/EnvFile.php';
 require __DIR__ . '/../../api/GeminiGateway.php';
 
 $failed = 0;

@@ -9,22 +9,22 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/images/apple-touch-icon.png?v=20261222" />
   <meta name="theme-color" content="#0F6B55" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" />
-  <link rel="stylesheet" href="./styles.css?v=20261222g" />
+  <link rel="stylesheet" href="./styles.css?v=20261223a" />
   <!-- Bản trước cho trình duyệt giữ các file này 7 ngày, nên đổi địa chỉ để không lẫn mã cũ với mã mới.
        Từ nay .htaccess bắt trình duyệt hỏi lại máy chủ; có thể bỏ khối này sau 2026-12-30. -->
   <script type="importmap">
   {
     "imports": {
-      "./src/application/EventBus.js": "./src/application/EventBus.js?v=20261222g",
-      "./src/application/SpecLoopOrchestrator.js": "./src/application/SpecLoopOrchestrator.js?v=20261222g",
-      "./src/application/judges/AIJudges.js": "./src/application/judges/AIJudges.js?v=20261222g",
-      "./src/application/steps/StepHandlers.js": "./src/application/steps/StepHandlers.js?v=20261222g",
-      "./src/domain/contracts.js": "./src/domain/contracts.js?v=20261222g",
-      "./src/domain/entities.js": "./src/domain/entities.js?v=20261222g",
-      "./src/infrastructure/AiSettingsStore.js": "./src/infrastructure/AiSettingsStore.js?v=20261222g",
-      "./src/infrastructure/LLMProviders.js": "./src/infrastructure/LLMProviders.js?v=20261222g",
-      "./src/infrastructure/MarkdownExporter.js": "./src/infrastructure/MarkdownExporter.js?v=20261222g",
-      "./src/infrastructure/Repositories.js": "./src/infrastructure/Repositories.js?v=20261222g"
+      "./src/application/EventBus.js": "./src/application/EventBus.js?v=20261223a",
+      "./src/application/SpecLoopOrchestrator.js": "./src/application/SpecLoopOrchestrator.js?v=20261223a",
+      "./src/application/judges/AIJudges.js": "./src/application/judges/AIJudges.js?v=20261223a",
+      "./src/application/steps/StepHandlers.js": "./src/application/steps/StepHandlers.js?v=20261223a",
+      "./src/domain/contracts.js": "./src/domain/contracts.js?v=20261223a",
+      "./src/domain/entities.js": "./src/domain/entities.js?v=20261223a",
+      "./src/infrastructure/AiSettingsStore.js": "./src/infrastructure/AiSettingsStore.js?v=20261223a",
+      "./src/infrastructure/LLMProviders.js": "./src/infrastructure/LLMProviders.js?v=20261223a",
+      "./src/infrastructure/MarkdownExporter.js": "./src/infrastructure/MarkdownExporter.js?v=20261223a",
+      "./src/infrastructure/Repositories.js": "./src/infrastructure/Repositories.js?v=20261223a"
     }
   }
   </script>
@@ -118,6 +118,7 @@
 
     <section id="view-du-an" class="view hidden"></section>
     <section id="view-lich-su" class="view hidden"></section>
+    <section id="view-lich-su-dung" class="view hidden"></section>
     <section id="view-tro-giup" class="view hidden">
       <header class="page-head">
         <span class="head-icon tone-lam"><svg class="icon"><use href="#i-help" /></svg></span>
@@ -147,7 +148,8 @@
           <p>Demo dùng câu hỏi dựng sẵn và nhận ý khách theo cụm từ, không gọi mạng. Muốn AI thật trả lời, chọn nguồn khác ở góc phải thanh đầu trang.</p>
           <p>Có mã truy cập do chủ dự án cấp thì chọn Gemini dùng chung, không cần API key riêng. Số lượt dùng chung mỗi ngày có giới hạn.</p>
           <p>Nếu nguồn AI đã chọn không trả lời được, hệ thống tự dùng dữ liệu Demo cho lần đó.</p>
-          <p>Dự án được lưu trong chính trình duyệt này. Xóa dữ liệu trình duyệt là mất, nên hãy tải file .md để giữ lại.</p>
+          <p>Bạn xem lại dự án ở mục Dự án trên chính trình duyệt này. Xóa dữ liệu trình duyệt là không mở lại được, nên hãy tải file .md để giữ lại.</p>
+          <p>Mỗi dự án cũng được gửi một bản lên máy chủ của trang. Chỉ chủ trang xem được, nên đừng nhập thông tin mật. <a href="#lich-su-dung">Lịch sử dùng ứng dụng (dành cho chủ trang)</a></p>
         </article>
       </div>
     </section>
@@ -155,6 +157,6 @@
 
   <dialog id="presentation" class="presentation" aria-label="Trình bày hình minh họa"></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./src/presentation/AppController.js?v=20261222g"></script>
+  <script type="module" src="./src/presentation/AppController.js?v=20261223a"></script>
 </body>
 </html>

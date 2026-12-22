@@ -1,0 +1,241 @@
+# TÀI LIỆU THIẾT KẾ KIẾN TRÚC PHẦN MỀM — SPECSOFT LOOP
+**Đề tài:** Hệ thống AI hỗ trợ xây dựng và hoàn thiện đặc tả phần mềm  
+**Môn học:** Thiết kế phần mềm (HK1 2026–2027)
+
+---
+
+## 1. Kiến trúc phần mềm (Software Architecture)
+
+### 1.1. Kiến trúc lựa chọn: **Modular Monolith theo hướng Clean Architecture**
+Thay vì chọn Microservices gây phức tạp vận hành không cần thiết cho quy mô đồ án, hệ thống áp dụng **Modular Monolith** phân tách thành 4 tầng (layers) theo **Dependency Rule** (tầng ngoài phụ thuộc tầng trong, tầng Domain không phụ thuộc framework hay CSDL):
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ 1. Presentation Layer (Web UI + REST/SSE API Controllers)   │
+├─────────────────────────────────────────────────────────────┤
+│ 2. Application Layer (Use Cases / SpecLoopOrchestrator)     │
+├─────────────────────────────────────────────────────────────┤
+│ 3. Domain Layer (Entities, Value Objects, Interfaces:       │
+│    IAIJudge, IStepHandler, ILLMProvider, ISpecRepository)   │
+├─────────────────────────────────────────────────────────────┤
+│ 4. Infrastructure Layer (SQLite/PostgreSQL Repo,            │
+│    OpenAI/Gemini/Ollama/Mock LLM Adapters, Markdown Export) │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### 1.2. Lý do lựa chọn (phù hợp ngữ cảnh)
+- **Phù hợp quy mô & đội ngũ**: Triển khai đơn giản trên 1 tiến trình web, dễ debug và demo vấn đáp, nhưng vẫn tách biệt rõ module (`clarification`, `spec_builder`, `ai_judges`, `export`).
+- **Tính tiến hóa cao**: Có thể thay thế LLM (từ Mock → Ollama local `qwen3.6:27b` → Gemini/OpenAI API) hoặc thay CSDL (SQLite → PostgreSQL) mà **không sửa một dòng code nào ở tầng Domain/Application**.
+
+---
+
+## 2. Phân tích & Thiết kế Hệ thống (UML)
+
+### 2.1. Sơ đồ Use Case (Use Case Diagram)
+
+```mermaid
+flowchart LR
+    User(["Người dùng"])
+    LLM(["Hệ thống AI / LLM"])
+
+    subgraph SpecSoftLoop["Hệ thống SPECSOFT LOOP"]
+        UC1["UC01: Nhập ý tưởng phần mềm ban đầu"]
+        UC2["UC02: Trả lời câu hỏi & chọn phương án (A/B/C/D)"]
+        UC3["UC03: Xem & chỉnh sửa trực tiếp bản đặc tả (Live Spec)"]
+        UC4["UC04: Chạy kiểm tra phản biện (5 AI Judges)"]
+        UC5["UC05: Xử lý cảnh báo & lặp lại kiểm tra"]
+        UC6["UC06: Xác nhận & xuất bản đặc tả hoàn chỉnh"]
+    end
+
+    User --> UC1
+    User --> UC2
+    User --> UC3
+    User --> UC4
+    User --> UC5
+    User --> UC6
+
+    UC2 -.->|gọi sinh câu hỏi/quy tắc| LLM
+    UC4 -.->|gọi đánh giá độc lập| LLM
+```
+
+### 2.2. Sơ đồ Lớp (Class Diagram)
+
+```mermaid
+classDiagram
+    class SpecSession {
+        +UUID id
+        +String rawIdea
+        +int currentStep
+        +SessionStatus status
+        +SpecDocument document
+        +List~Decision~ decisions
+        +List~JudgeIssue~ openIssues
+        +applyDecision(Decision d)
+        +updateIssues(List~JudgeIssue~ issues)
+    }
+
+    class SpecDocument {
+        +String scope
+        +List~String~ actors
+        +List~String~ features
+        +List~BusinessRule~ businessRules
+        +String architectureChoice
+        +List~UseCaseSpec~ useCases
+        +String dataModelSummary
+        +toMarkdown() String
+    }
+
+    class IStepHandler {
+        <<interface>>
+        +int stepNumber
+        +generatePrompt(SpecSession session, ILLMProvider llm) QuestionPrompt
+        +applyAnswer(SpecSession session, UserAnswer ans, ILLMProvider llm) void
+    }
+
+    class IAIJudge {
+        <<interface>>
+        +String judgeName
+        +evaluate(SpecDocument doc, ILLMProvider llm) List~JudgeIssue~
+    }
+
+    class RequirementJudge
+    class ArchitectureJudge
+    class SecurityJudge
+    class TestingJudge
+    class FeasibilityJudge
+
+    class ILLMProvider {
+        <<interface>>
+        +completeStructured(String systemPrompt, String userPrompt, Schema schema) JSON
+    }
+
+    class ISpecRepository {
+        <<interface>>
+        +save(SpecSession session) void
+        +findById(UUID id) SpecSession
+    }
+
+    class SpecLoopOrchestrator {
+        -ISpecRepository repo
+        -ILLMProvider llm
+        -Map~int, IStepHandler~ steps
+        -List~IAIJudge~ judges
+        +startSession(String idea) SpecSession
+        +submitAnswer(UUID sessionId, UserAnswer ans) StepResult
+        +runJudges(UUID sessionId) JudgeReport
+        +finalizeSpec(UUID sessionId) String
+    }
+
+    SpecSession *-- SpecDocument
+    IAIJudge <|.. RequirementJudge
+    IAIJudge <|.. ArchitectureJudge
+    IAIJudge <|.. SecurityJudge
+    IAIJudge <|.. TestingJudge
+    IAIJudge <|.. FeasibilityJudge
+    SpecLoopOrchestrator --> ISpecRepository
+    SpecLoopOrchestrator --> ILLMProvider
+    SpecLoopOrchestrator --> IStepHandler
+    SpecLoopOrchestrator --> IAIJudge
+```
+
+### 2.3. Sơ đồ Tuần tự (Sequence Diagram — Vòng lặp hỏi-đáp & AI Judge)
+
+```mermaid
+sequenceDiagram
+    actor U as Người dùng
+    participant UI as Web UI
+    participant Orc as SpecLoopOrchestrator
+    participant Step as StepHandler (1..8)
+    participant LLM as ILLMProvider
+    participant Judge as 5 AI Judges
+    participant Repo as ISpecRepository
+
+    U->>UI: Chọn phương án B (hoặc D. Phương án khác)
+    UI->>Orc: submitAnswer(sessionId, answer)
+    Orc->>Repo: findById(sessionId)
+    Orc->>Step: applyAnswer(session, answer, llm)
+    Step->>LLM: Chuẩn hóa thành Quy tắc nghiệp vụ / Spec
+    LLM-->>Step: BusinessRule / SpecUpdate
+    Step-->>Orc: Cập nhật SpecDocument (Live Spec)
+    Orc->>Repo: save(session)
+    Orc-->>UI: Trả về Spec mới + Câu hỏi bước tiếp theo
+
+    U->>UI: Nhấn "Kiểm tra & Phản biện" (Bước 7)
+    UI->>Orc: runJudges(sessionId)
+    loop Với mỗi Judge trong 5 AI Judges
+        Orc->>Judge: evaluate(session.document, llm)
+        Judge->>LLM: Phân tích theo tiêu chí riêng
+        LLM-->>Judge: Danh sách vấn đề (JudgeIssue)
+    end
+    Orc->>Repo: save(session)
+    Orc-->>UI: Hiển thị vấn đề để người dùng sửa & kiểm tra lại
+```
+
+---
+
+## 3. Thiết kế Lưu trữ Dữ liệu (SQL + JSON Document)
+
+Vận dụng nguyên tắc **chọn giải pháp lưu trữ phù hợp ngữ cảnh** (kết hợp **SQL** và **Document/JSON**):
+- **Dữ liệu có cấu trúc cố định (SQL — SQLite/PostgreSQL)**:
+  - Bảng `spec_sessions(id, raw_idea, current_step, status, created_at, updated_at)`
+  - Bảng `decisions(id, session_id, step_number, question, selected_option, custom_text, created_at)`
+  - Bảng `judge_issues(id, session_id, judge_name, severity, description, suggestion, status)`
+  - *Ưu điểm*: Truy vấn lịch sử, lọc theo trạng thái `status`, đảm bảo toàn vẹn khóa ngoại `session_id`.
+- **Dữ liệu bán cấu trúc thay đổi linh hoạt (JSON Document)**:
+  - Cột `spec_document_json` lưu toàn bộ cấu trúc lồng nhau của `SpecDocument` (actors, features, business rules, use cases, APIs, data model).
+  - *Ưu điểm*: Mỗi loại phần mềm (quản lý học sinh, thương mại điện tử, đặt lịch phòng khám...) có cấu trúc đặc tả chi tiết khác nhau, lưu dạng JSON tránh phải sửa schema SQL liên tục.
+
+---
+
+## 4. Chứng minh áp dụng Nguyên lý SOLID
+
+| Nguyên lý | Áp dụng cụ thể trong hệ thống | Lợi ích thực tế |
+| :--- | :--- | :--- |
+| **S — Single Responsibility** | Tách riêng `SpecLoopOrchestrator` (điều phối luồng), từng `StepHandler` (xử lý 1 bước trong 8 bước), từng `AIJudge` (đánh giá 1 khía cạnh), và `MarkdownExporter` (xuất file). | Sửa prompt của *Security Judge* không ảnh hưởng đến *Requirement Judge* hay logic lưu DB. |
+| **O — Open/Closed** | Định nghĩa interface `IAIJudge` và `IStepHandler`. `SpecLoopOrchestrator` duyệt qua danh sách `List<IAIJudge>`. | Muốn thêm *Performance Judge* (Judge thứ 6) chỉ cần tạo class mới implement `IAIJudge` và đăng ký vào danh sách, **không sửa code Orchestrator**. |
+| **L — Liskov Substitution** | Mọi implementation của `ILLMProvider` (`GeminiProvider`, `OllamaProvider`, `MockProvider`) và `IAIJudge` đều tuân thủ đúng contract đầu vào/ra (structured JSON). | Có thể thay `OllamaProvider` (local) bằng `GeminiProvider` (cloud) hoặc `MockProvider` (khi chạy unit test) mà hệ thống vẫn chạy đúng. |
+| **I — Interface Segregation** | Tách nhỏ các interface theo vai trò: `ISpecRepository` (lưu/đọc phiên), `ILLMProvider` (gọi AI), `ISpecExporter` (xuất Markdown/HTML), thay vì 1 interface khổng lồ. | `AIJudge` chỉ phụ thuộc `ILLMProvider`, không phải biết về DB hay Exporter. |
+| **D — Dependency Inversion** | Tầng Application (`SpecLoopOrchestrator`) chỉ phụ thuộc vào abstraction (`ISpecRepository`, `ILLMProvider`, `IAIJudge`), nhận qua **Dependency Injection**. | Dễ dàng mock toàn bộ tầng Infrastructure khi kiểm thử tự động. |
+
+---
+
+## 5. Chứng minh áp dụng Design Patterns
+
+1. **Strategy Pattern** (`IAIJudge` & `ILLMProvider`):
+   - Mỗi trong 5 **AI Judge** (`RequirementJudge`, `ArchitectureJudge`, `SecurityJudge`, `TestingJudge`, `FeasibilityJudge`) là một chiến lược đánh giá độc lập trên cùng một `SpecDocument`.
+   - Tương tự, `ILLMProvider` đóng gói chiến lược gọi AI (Ollama / Gemini / OpenAI / Mock Fallback).
+2. **State Pattern** (`IStepHandler` cho quy trình 8 bước):
+   - Mỗi bước (1 → 8) là một trạng thái có hành vi riêng (`generatePrompt`, `applyAnswer`, điều kiện chuyển bước tiếp theo). Giúp kiểm soát chặt chẽ vòng đời từ ý tưởng mơ hồ → đặc tả hoàn chỉnh.
+3. **Repository Pattern** (`ISpecRepository`):
+   - Tách biệt logic nghiệp vụ khỏi câu lệnh SQL/ORM.
+4. **Factory / Registry Pattern** (`JudgeRegistry`, `StepFactory`):
+   - Khởi tạo và cung cấp tập hợp các Judge / Step theo cấu hình mà không hard-code `if/else` rải rác.
+5. **Observer Pattern** (Live Spec & Audit Log):
+   - Mỗi khi `SpecSession.applyDecision()` thành công, hệ thống phát sự kiện cập nhật giao diện **Live Spec** và ghi nhật ký quyết định.
+
+---
+
+## 6. Chiến lược Kiểm thử Phần mềm (Testing Strategy)
+
+1. **Unit Test**:
+   - Kiểm tra từng `StepHandler` (chọn `A/B/C` hoặc nhập `D. Phương án khác` đều cập nhật đúng `SpecDocument`).
+   - Kiểm tra từng `AIJudge` với `MockLLMProvider` để xác minh phát hiện đúng các lỗi thiếu/mâu thuẫn/bảo mật.
+   - Kiểm tra `SpecDocument.toMarkdown()` xuất đúng định dạng.
+2. **Integration Test**:
+   - Kiểm thử trọn vẹn vòng lặp 8 bước → chạy 5 AI Judge → phát hiện lỗi → sửa lỗi → chạy lại Judge → xuất bản đặc tả.
+3. **Contract / Smoke Test**:
+   - Kiểm thử kết nối thực tế với `ILLMProvider` (Ollama/API) và fallback khi LLM trả JSON lỗi.
+
+---
+
+## 7. Đối chiếu & Kế thừa từ các hệ thống mã nguồn mở tham khảo (`references/`)
+
+Để đảm bảo thiết kế của **SPECSOFT LOOP** bám sát thực tiễn công nghiệp (Spec-Driven Development) và tránh các lỗi phổ biến khi tích hợp LLM, kiến trúc trên đã tổng hợp và kế thừa có chọn lọc từ 5 repository mã nguồn mở:
+
+| Repository tham khảo | Cơ chế / Ý tưởng nổi bật | Kế thừa vào thiết kế SPECSOFT LOOP |
+| :--- | :--- | :--- |
+| **`github/spec-kit`** (~156.4k ⭐) | Tách biệt `templates/`, `workflows/`, và phân lớp kiểm thử `unit / contract / integration`. | Chuẩn hóa đầu ra `SpecDocument.toMarkdown()` theo template cố định; tổ chức bộ test 3 lớp (`unit`, `contract`, `integration`). |
+| **`gokulrajaram/ProductSpec`** (325 ⭐) | Gắn mã định danh cho từng hạng mục (`AC-`, `SM-`) và lưu **Decision Trace**; tách phần máy đọc (structured) khỏi phần người đọc. | Gắn ID (`UC-01`, `BR-01`, `AC-01`) trong `SpecDocument` (JSON) và lưu bảng `decisions` để truy vết chính xác nguồn gốc từng quy tắc. |
+| **`nurettincoban/ai-prd-workflow`** (321 ⭐) | Quy trình từng bước nối tiếp nhau và kỹ thuật **planted problems (`evals/`)** cài sẵn lỗi để kiểm chứng AI kiểm tra chéo. | Thiết kế quy trình 8 bước (`IStepHandler`) và xây dựng kịch bản kiểm thử **planted problems** để chứng minh 5 AI Judge phát hiện được lỗi thiếu/mâu thuẫn/bảo mật. |
+| **`OpenSQZ/GTPlanner`** (317 ⭐) | Triết lý **Determinism & Composability** (Context Engineering) kết hợp Web UI cho người dùng nhập ý tưởng tự nhiên. | Tách lõi xử lý Python (`Application/Domain`) độc lập với Web UI, ép kiểu đầu ra LLM về Structured JSON để loại bỏ sự mơ hồ. |
+| **`pche-broken-artist/forge-of-thought`** (17 ⭐) | Triết lý **"It proposes; you decide"** và các **critic lenses** phản biện độc lập không đọc lịch sử chat trước đó. | Giao diện hỏi–đáp trắc nghiệm (`A/B/C/D. Phương án khác`) để người dùng chốt quyết định; 5 **AI Judge** chỉ nhận `SpecDocument` hiện tại để phản biện khách quan. |

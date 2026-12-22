@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SPECSOFT LOOP — AI Hỗ trợ Xây dựng Đặc tả Phần mềm</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">SL</div>
+      <div>
+        <h1>SPECSOFT LOOP</h1>
+        <p class="subtitle">Hệ thống AI hỗ trợ xây dựng và hoàn thiện đặc tả phần mềm</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <select id="providerSelect" title="Chọn AI Provider">
+        <option value="demo">Demo Mode (Không cần API key)</option>
+        <option value="gemini">Google Gemini API</option>
+        <option value="ollama">Ollama Local (qwen3.6:27b)</option>
+        <option value="openai">OpenAI-Compatible API</option>
+      </select>
+      <input id="apiKeyInput" type="password" placeholder="API Key (nếu dùng Gemini/OpenAI)" class="hidden" />
+      <button id="newSessionBtn" class="btn btn-outline">+ Phiên mới</button>
+    </div>
+  </header>
+
+  <nav class="stepper" id="stepper" aria-label="Quy trình 8 bước"></nav>
+
+  <main class="workspace">
+    <!-- Cột trái: Tương tác hỏi-đáp & 5 AI Judge -->
+    <section class="panel panel-left">
+      <div id="startView" class="card">
+        <h2>1. Nhập ý tưởng phần mềm ban đầu</h2>
+        <p class="muted">Nhập một ý tưởng còn mơ hồ. Hệ thống sẽ đặt câu hỏi, giải thích và đưa ra phương án để bạn lựa chọn.</p>
+        <textarea id="ideaInput" rows="3" placeholder="Ví dụ: Tôi muốn xây dựng phần mềm quản lý học sinh cấp 3."></textarea>
+        <div class="row-actions">
+          <button id="sampleIdeaBtn" class="btn btn-ghost">Dùng ví dụ mẫu (Quản lý HS cấp 3)</button>
+          <button id="startBtn" class="btn btn-primary">Bắt đầu phân tích →</button>
+        </div>
+      </div>
+
+      <div id="loopView" class="hidden">
+        <div class="card" id="questionCard">
+          <div class="step-badge" id="stepBadge">Bước 1 / 8</div>
+          <h2 id="questionText">...</h2>
+          <p class="muted" id="explanationText"></p>
+          <div id="optionsList" class="options-list"></div>
+          <div id="customInputWrap" class="hidden">
+            <input id="customOptionInput" type="text" placeholder="Nhập phương án riêng của bạn..." />
+          </div>
+          <div class="row-actions">
+            <button id="submitAnswerBtn" class="btn btn-primary">Xác nhận & Cập nhật đặc tả →</button>
+          </div>
+        </div>
+
+        <div class="card" id="judgeCard">
+          <div class="card-header-row">
+            <div>
+              <h3>Kiểm tra & Phản biện (5 AI Judges)</h3>
+              <p class="muted small">Requirement · Architecture · Security · Testing · Feasibility</p>
+            </div>
+            <button id="runJudgesBtn" class="btn btn-warning">Chạy 5 AI Judge</button>
+          </div>
+          <div id="judgeStatus" class="judge-status muted small">Chưa chạy phản biện trong vòng này.</div>
+          <div id="issuesList" class="issues-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cột phải: Live Spec -->
+    <section class="panel panel-right">
+      <div class="card full-height">
+        <div class="card-header-row">
+          <div class="tabs">
+            <button class="tab active" data-tab="formatted">Bản đặc tả (Live)</button>
+            <button class="tab" data-tab="markdown">Markdown (.md)</button>
+            <button class="tab" data-tab="trace">Decision Trace</button>
+          </div>
+          <div class="export-actions">
+            <button id="copyMdBtn" class="btn btn-ghost small">Copy MD</button>
+            <button id="downloadMdBtn" class="btn btn-success small">Xuất .md</button>
+            <button id="printBtn" class="btn btn-outline small">In / PDF</button>
+          </div>
+        </div>
+
+        <div id="tabFormatted" class="spec-body">
+          <p class="muted">Nhập ý tưởng ở bên trái để bắt đầu xây dựng bản đặc tả...</p>
+        </div>
+        <pre id="tabMarkdown" class="spec-markdown hidden"></pre>
+        <div id="tabTrace" class="spec-body hidden"></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./src/presentation/AppController.js"></script>
+</body>
+</html>

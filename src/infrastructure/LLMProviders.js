@@ -1,4 +1,15 @@
 import { ILLMProvider } from '../domain/contracts.js';
+import { analyzeIdeaOffline, withComparison } from './DemoKnowledge.js';
+
+/** Chỉ dẫn dùng chung cho mọi LLM thật, để các provider trả về cùng một khuôn JSON. */
+function buildInstruction(taskType, payload) {
+  return `Bạn là hệ thống SPECSOFT LOOP. Nhiệm vụ: ${taskType}.
+Dữ liệu ngữ cảnh JSON: ${JSON.stringify(payload)}
+Yêu cầu: Trả về DUY NHẤT một JSON object hợp lệ bằng tiếng Việt (không bọc markdown).
+- Nếu là analyze_idea: trả về {"summary": "2-3 câu nêu cách bạn hiểu ý tưởng", "problems": ["3 vấn đề chính cần giải quyết"], "confidence": "LOW|MEDIUM|HIGH", "topics": ["tối đa 4 chủ đề ngắn"]}.
+- Nếu là *_prompt: trả về {"question": "...", "explanation": "...", "options": [{"key":"A","label":"...","fit":"phù hợp khi nào","pros":"điểm mạnh","cons":"điểm cần lưu ý"},{"key":"B",...},{"key":"C",...},{"key":"D","label":"Phương án khác"}], "recommendation": {"key":"A|B|C","reason":"vì sao nên chọn"}}.
+- Nếu là judge_evaluate: trả về {"issues": [{"id":"...", "severity":"HIGH|MEDIUM|LOW", "targetRef":"...", "description":"...", "suggestion":"..."}]} (mảng rỗng nếu không có lỗi thêm).`;
+}
 
 /**
  * Adapter + Strategy Pattern cho các LLM Provider:
@@ -18,13 +29,20 @@ export class DemoRuleBasedProvider extends ILLMProvider {
   async completeStructured(taskType, payload) {
     const idea = payload.rawIdea || payload.document?.rawIdea || '';
     const isSchool = this._isSchoolExample(idea);
+    const result = this._answer(taskType, payload, idea, isSchool);
+    return withComparison(taskType, result, isSchool);
+  }
 
+  _answer(taskType, payload, idea, isSchool) {
     switch (taskType) {
+      case 'analyze_idea':
+        return analyzeIdeaOffline(idea);
+
       case 'step_1_prompt':
         return {
           question: isSchool
             ? 'Phạm vi hệ thống quản lý học sinh cấp 3 của bạn áp dụng cho quy mô nào?'
-            : `Phạm vi triển khai cho ý tưởng "${idea}" là gì?`,
+            : 'Phạm vi triển khai của hệ thống là gì?',
           explanation: 'Xác định đúng phạm vi ngay từ đầu giúp chọn kiến trúc và mô hình dữ liệu phù hợp.',
           options: isSchool
             ? [
@@ -245,11 +263,7 @@ export class GeminiLLMProvider extends ILLMProvider {
       return this._fallback.completeStructured(taskType, payload);
     }
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
-    const prompt = `Bạn là hệ thống SPECSOFT LOOP. Nhiệm vụ: ${taskType}.
-Dữ liệu ngữ cảnh JSON: ${JSON.stringify(payload)}
-Yêu cầu: Trả về DUY NHẤT một JSON object hợp lệ bằng tiếng Việt (không bọc markdown).
-- Nếu là *_prompt: trả về {"question": "...", "explanation": "...", "options": [{"key":"A","label":"..."},{"key":"B","label":"..."},{"key":"C","label":"..."},{"key":"D","label":"Phương án khác"}]}.
-- Nếu là judge_evaluate: trả về {"issues": [{"id":"...", "severity":"HIGH|MEDIUM|LOW", "targetRef":"...", "description":"...", "suggestion":"..."}]} (mảng rỗng nếu không có lỗi thêm).`;
+    const prompt = buildInstruction(taskType, payload);
 
     try {
       const resp = await fetch(url, {
@@ -284,9 +298,7 @@ export class OpenAICompatibleProvider extends ILLMProvider {
   }
 
   async completeStructured(taskType, payload) {
-    const prompt = `Bạn là hệ thống SPECSOFT LOOP. Nhiệm vụ: ${taskType}.
-Ngữ cảnh: ${JSON.stringify(payload)}
-Trả về DUY NHẤT JSON hợp lệ bằng tiếng Việt.`;
+    const prompt = buildInstruction(taskType, payload);
     try {
       const resp = await fetch(`${this.baseUrl}/chat/completions`, {
         method: 'POST',

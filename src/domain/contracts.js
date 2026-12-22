@@ -35,6 +35,16 @@ export class IStepHandler {
   async applyAnswer(session, answer, llm) {
     throw new Error('IStepHandler.applyAnswer must be implemented');
   }
+
+  /**
+   * Liệt kê các quyết định cần ghi vào Decision Trace cho câu trả lời này.
+   * @param {import('./entities.js').StepPrompt} prompt
+   * @param {import('./entities.js').UserAnswer} answer
+   * @returns {object[]}
+   */
+  collectDecisions(prompt, answer) {
+    throw new Error('IStepHandler.collectDecisions must be implemented');
+  }
 }
 
 export class IAIJudge {

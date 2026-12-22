@@ -34,7 +34,12 @@ export class MarkdownExporter extends ISpecExporter {
 - **Mã phiên:** \`${session.id}\`
 - **Trạng thái:** \`${session.status}\` (Số vòng AI Judge: ${session.judgeRounds})
 - **Ý tưởng ban đầu:** ${session.rawIdea}
+- **Mục đích bản đặc tả:** ${doc.specPurpose || '*(Chưa xác định)*'}
+- **Khi thiếu thông tin:** ${doc.missingInfoPolicy || '*(Chưa xác định)*'}
 
+### Cách hiểu ý tưởng đã xác nhận
+${doc.understanding || '*(Chưa xác nhận)*'}
+${doc.keyProblems.length ? `\n**Vấn đề chính:**\n${doc.keyProblems.map((p) => `- ${p}`).join('\n')}\n` : ''}
 ---
 
 ## 1. Phạm vi hệ thống (Scope)

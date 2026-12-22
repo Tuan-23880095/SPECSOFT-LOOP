@@ -52,21 +52,63 @@ export class JudgeIssue {
   }
 }
 
+/** Kết quả vòng 1: cách hệ thống đang hiểu ý tưởng, để người dùng xác nhận hoặc sửa. */
+export class IdeaAnalysis {
+  constructor({ summary = '', problems = [], confidence = 'MEDIUM', topics = [] } = {}) {
+    this.summary = summary;
+    this.problems = problems;
+    this.confidence = ['LOW', 'MEDIUM', 'HIGH'].includes(confidence) ? confidence : 'MEDIUM';
+    this.topics = topics;
+  }
+}
+
+/** Ảnh chụp bất biến của bản đặc tả tại một thời điểm. */
+export class SpecVersion {
+  constructor({ number, label, document, decisionCount, createdAt = new Date().toISOString() }) {
+    this.number = number;
+    this.label = label;
+    this.document = document;
+    this.decisionCount = decisionCount;
+    this.createdAt = createdAt;
+  }
+}
+
 export class StepPrompt {
-  constructor({ stepNumber, stepTitle, question, explanation, options, allowCustom = true }) {
+  constructor({
+    stepNumber,
+    stepTitle,
+    question,
+    explanation,
+    options,
+    allowCustom = true,
+    recommendation = null,
+    extraQuestions = [],
+  }) {
     this.stepNumber = stepNumber;
     this.stepTitle = stepTitle;
     this.question = question;
     this.explanation = explanation;
-    this.options = options; // Array<{ key: 'A'|'B'|'C'|'D', label: string, example?: string }>
+    // Array<{ key: 'A'|'B'|'C'|'D', label: string, example?: string, fit?: string, pros?: string, cons?: string }>
+    this.options = options;
     this.allowCustom = allowCustom;
+    this.recommendation = recommendation; // { key: string, reason: string } | null
+    this.extraQuestions = extraQuestions; // Array<{ id, question, example, options }>
   }
 }
 
 export class UserAnswer {
-  constructor({ selectedKey, customText = '' }) {
+  /**
+   * @param {object} p
+   * @param {string} p.selectedKey
+   * @param {string} [p.customText]
+   * @param {string} [p.understanding] Phần hiểu ý tưởng đã được người dùng xác nhận (bước 1).
+   * @param {Record<string, { selectedKey: string, customText?: string }>} [p.extraAnswers] Trả lời cho extraQuestions, theo id.
+   */
+  constructor({ selectedKey, customText = '', understanding = '', extraAnswers = {} }) {
     this.selectedKey = selectedKey;
     this.customText = customText.trim();
+    this.understanding = understanding.trim();
+    this.extraAnswers = extraAnswers;
   }
 }
 
@@ -74,6 +116,10 @@ export class SpecDocument {
   constructor(initial = {}) {
     this.projectTitle = initial.projectTitle || 'Hệ thống phần mềm chưa đặt tên';
     this.rawIdea = initial.rawIdea || '';
+    this.understanding = initial.understanding || '';
+    this.keyProblems = initial.keyProblems || [];
+    this.specPurpose = initial.specPurpose || '';
+    this.missingInfoPolicy = initial.missingInfoPolicy || '';
     this.scope = initial.scope || '';
     this.actors = initial.actors || [];
     this.features = initial.features || [];
@@ -108,6 +154,8 @@ export class SpecSession {
     decisions = [],
     judgeIssues = [],
     judgeRounds = 0,
+    analysis = null,
+    versions = [],
     createdAt = new Date().toISOString(),
     updatedAt = new Date().toISOString(),
   }) {
@@ -119,6 +167,8 @@ export class SpecSession {
     this.decisions = decisions.map((d) => (d instanceof Decision ? d : new Decision(d)));
     this.judgeIssues = judgeIssues.map((i) => (i instanceof JudgeIssue ? i : new JudgeIssue(i)));
     this.judgeRounds = judgeRounds;
+    this.analysis = analysis ? new IdeaAnalysis(analysis) : null;
+    this.versions = versions.map((v) => new SpecVersion(v));
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
   }
@@ -127,6 +177,30 @@ export class SpecSession {
     const entity = decision instanceof Decision ? decision : new Decision(decision);
     this.decisions.push(entity);
     this.updatedAt = new Date().toISOString();
+  }
+
+  /** Lưu ảnh chụp bản đặc tả hiện tại thành một phiên bản mới. */
+  recordVersion(label) {
+    const version = new SpecVersion({
+      number: this.versions.length + 1,
+      label,
+      document: JSON.parse(JSON.stringify(this.document)),
+      decisionCount: this.decisions.length,
+    });
+    this.versions.push(version);
+    return version;
+  }
+
+  /** Dựng lại phiên làm việc đúng như tại phiên bản `number`, chỉ để đọc/xuất. */
+  atVersion(number) {
+    const version = this.versions.find((v) => v.number === number);
+    if (!version) return null;
+    return new SpecSession({
+      ...this,
+      document: JSON.parse(JSON.stringify(version.document)),
+      decisions: this.decisions.slice(0, version.decisionCount),
+      versions: [],
+    });
   }
 
   setJudgeIssues(issues) {

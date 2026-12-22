@@ -23,6 +23,14 @@ Thay vì chọn Microservices gây phức tạp vận hành không cần thiết
 └─────────────────────────────────────────────────────────────┘
 ```
 
+### 1.1b. Tổ chức tầng Presentation
+- `AppController`: nối view với `SpecLoopOrchestrator`, điều hướng 4 trang (Trang chủ, Dự án, Lịch sử phiên bản, Trợ giúp), không chứa quy tắc nghiệp vụ.
+- `views/WorkspaceView`: màn hình ba cột của từng bước (bối cảnh, phân tích hoặc đối sánh, câu hỏi cần xác nhận) và thanh tóm tắt vòng.
+- `views/QuestionForm`, `JudgePanel`, `SpecView`, `LibraryViews`: mỗi view một trách nhiệm hiển thị.
+- `dom.js`: tạo phần tử bằng text node, nên nội dung từ người dùng hay AI không bị hiểu thành HTML.
+
+Bước 1 có thêm `IdeaAnalyzer` (tầng Application): hệ thống nói lại cách hiểu ý tưởng để người dùng xác nhận hoặc sửa trước khi vào vòng hỏi đáp.
+
 ### 1.2. Lý do lựa chọn (phù hợp ngữ cảnh)
 - **Phù hợp quy mô & đội ngũ**: Triển khai đơn giản trên 1 tiến trình web, dễ debug và demo vấn đáp, nhưng vẫn tách biệt rõ module (`clarification`, `spec_builder`, `ai_judges`, `export`).
 - **Tính tiến hóa cao**: Có thể thay thế LLM (từ Mock → Ollama local `qwen3.6:27b` → Gemini/OpenAI API) hoặc thay CSDL (SQLite → PostgreSQL) mà **không sửa một dòng code nào ở tầng Domain/Application**.
@@ -180,6 +188,7 @@ Vận dụng nguyên tắc **chọn giải pháp lưu trữ phù hợp ngữ c�
   - Bảng `spec_sessions(id, raw_idea, current_step, status, created_at, updated_at)`
   - Bảng `decisions(id, session_id, step_number, question, selected_option, custom_text, created_at)`
   - Bảng `judge_issues(id, session_id, judge_name, severity, description, suggestion, status)`
+  - Bảng `spec_versions(session_id, number, label, document_json, decision_count, created_at)`: ảnh chụp bản đặc tả sau mỗi lần thay đổi, phục vụ trang Lịch sử phiên bản
   - *Ưu điểm*: Truy vấn lịch sử, lọc theo trạng thái `status`, đảm bảo toàn vẹn khóa ngoại `session_id`.
 - **Dữ liệu bán cấu trúc thay đổi linh hoạt (JSON Document)**:
   - Cột `spec_document_json` lưu toàn bộ cấu trúc lồng nhau của `SpecDocument` (actors, features, business rules, use cases, APIs, data model).

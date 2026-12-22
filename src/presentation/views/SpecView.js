@@ -22,6 +22,15 @@ export function buildSpec(session) {
       'div',
       { class: 'spec-grid' },
       section('Cách hiểu đã xác nhận', textOr(doc.understanding), doc.specPurpose && el('p', {}, `Mục đích: ${doc.specPurpose}`), doc.missingInfoPolicy && el('p', {}, `Khi thiếu thông tin: ${doc.missingInfoPolicy}`)),
+      (doc.customerNeeds.length > 0 || doc.clarifications.length > 0) &&
+        section(
+          'Mong muốn của khách',
+          listOr([
+            ...doc.customerNeeds.filter((n) => n.confirmed).map((n) => `${n.label}: ${n.text} (khách đã xác nhận)`),
+            ...doc.clarifications.map((c) => `${c.label}: ${c.text} (khách đã nói rõ)`),
+            ...doc.customerNeeds.filter((n) => !n.confirmed).map((n) => `${n.label}: ${n.text} (dự đoán, cần xác nhận)`),
+          ])
+        ),
       section('Phạm vi', textOr(doc.scope)),
       section('Tác nhân', listOr(doc.actors)),
       section('Chức năng cốt lõi', listOr(doc.features)),

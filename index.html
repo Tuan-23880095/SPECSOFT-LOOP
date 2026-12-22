@@ -9,21 +9,21 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/images/apple-touch-icon.png?v=20261222" />
   <meta name="theme-color" content="#0F6B55" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" />
-  <link rel="stylesheet" href="./styles.css?v=20261222b" />
+  <link rel="stylesheet" href="./styles.css?v=20261222c" />
   <!-- Bản trước cho trình duyệt giữ các file này 7 ngày, nên đổi địa chỉ để không lẫn mã cũ với mã mới.
        Từ nay .htaccess bắt trình duyệt hỏi lại máy chủ; có thể bỏ khối này sau 2026-12-30. -->
   <script type="importmap">
   {
     "imports": {
-      "./src/application/EventBus.js": "./src/application/EventBus.js?v=20261222b",
-      "./src/application/SpecLoopOrchestrator.js": "./src/application/SpecLoopOrchestrator.js?v=20261222b",
-      "./src/application/judges/AIJudges.js": "./src/application/judges/AIJudges.js?v=20261222b",
-      "./src/application/steps/StepHandlers.js": "./src/application/steps/StepHandlers.js?v=20261222b",
-      "./src/domain/contracts.js": "./src/domain/contracts.js?v=20261222b",
-      "./src/domain/entities.js": "./src/domain/entities.js?v=20261222b",
-      "./src/infrastructure/LLMProviders.js": "./src/infrastructure/LLMProviders.js?v=20261222b",
-      "./src/infrastructure/MarkdownExporter.js": "./src/infrastructure/MarkdownExporter.js?v=20261222b",
-      "./src/infrastructure/Repositories.js": "./src/infrastructure/Repositories.js?v=20261222b"
+      "./src/application/EventBus.js": "./src/application/EventBus.js?v=20261222c",
+      "./src/application/SpecLoopOrchestrator.js": "./src/application/SpecLoopOrchestrator.js?v=20261222c",
+      "./src/application/judges/AIJudges.js": "./src/application/judges/AIJudges.js?v=20261222c",
+      "./src/application/steps/StepHandlers.js": "./src/application/steps/StepHandlers.js?v=20261222c",
+      "./src/domain/contracts.js": "./src/domain/contracts.js?v=20261222c",
+      "./src/domain/entities.js": "./src/domain/entities.js?v=20261222c",
+      "./src/infrastructure/LLMProviders.js": "./src/infrastructure/LLMProviders.js?v=20261222c",
+      "./src/infrastructure/MarkdownExporter.js": "./src/infrastructure/MarkdownExporter.js?v=20261222c",
+      "./src/infrastructure/Repositories.js": "./src/infrastructure/Repositories.js?v=20261222c"
     }
   }
   </script>
@@ -124,6 +124,7 @@
           <ol>
             <li>Nhập ý tưởng ở Trang chủ rồi bấm Phân tích ý tưởng.</li>
             <li>Đọc phần hệ thống đang hiểu, sửa trực tiếp nếu chưa đúng.</li>
+            <li>Trả lời vài câu tư vấn. Hệ thống chọn câu kế tiếp theo lời bạn vừa nói; dự đoán nào sai thì sửa ngay trong bảng Dự đoán mong muốn.</li>
             <li>Chọn phương án cho từng câu hỏi. Mỗi lần xác nhận, bản đặc tả được cập nhật và lưu thành một phiên bản.</li>
           </ol>
         </article>
@@ -138,7 +139,7 @@
         </article>
         <article class="card">
           <h2>Nguồn AI và dữ liệu</h2>
-          <p>Demo dùng câu hỏi dựng sẵn, không gọi mạng. Muốn AI thật trả lời, chọn nguồn khác ở góc phải thanh đầu trang.</p>
+          <p>Demo dùng câu hỏi dựng sẵn và nhận ý khách theo cụm từ, không gọi mạng. Muốn AI thật trả lời, chọn nguồn khác ở góc phải thanh đầu trang.</p>
           <p>Nếu nguồn AI đã chọn không trả lời được, hệ thống tự dùng dữ liệu Demo cho lần đó.</p>
           <p>Dự án được lưu trong chính trình duyệt này. Xóa dữ liệu trình duyệt là mất, nên hãy tải file .md để giữ lại.</p>
         </article>
@@ -147,6 +148,6 @@
   </main>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./src/presentation/AppController.js?v=20261222b"></script>
+  <script type="module" src="./src/presentation/AppController.js?v=20261222c"></script>
 </body>
 </html>

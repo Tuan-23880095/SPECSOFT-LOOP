@@ -248,3 +248,57 @@ Vận dụng nguyên tắc **chọn giải pháp lưu trữ phù hợp ngữ c�
 | **`nurettincoban/ai-prd-workflow`** (321 ⭐) | Quy trình từng bước nối tiếp nhau và kỹ thuật **planted problems (`evals/`)** cài sẵn lỗi để kiểm chứng AI kiểm tra chéo. | Thiết kế quy trình 8 bước (`IStepHandler`) và xây dựng kịch bản kiểm thử **planted problems** để chứng minh 5 AI Judge phát hiện được lỗi thiếu/mâu thuẫn/bảo mật. |
 | **`OpenSQZ/GTPlanner`** (317 ⭐) | Triết lý **Determinism & Composability** (Context Engineering) kết hợp Web UI cho người dùng nhập ý tưởng tự nhiên. | Tách lõi xử lý Python (`Application/Domain`) độc lập với Web UI, ép kiểu đầu ra LLM về Structured JSON để loại bỏ sự mơ hồ. |
 | **`pche-broken-artist/forge-of-thought`** (17 ⭐) | Triết lý **"It proposes; you decide"** và các **critic lenses** phản biện độc lập không đọc lịch sử chat trước đó. | Giao diện hỏi–đáp trắc nghiệm (`A/B/C/D. Phương án khác`) để người dùng chốt quyết định; 5 **AI Judge** chỉ nhận `SpecDocument` hiện tại để phản biện khách quan. |
+
+
+---
+
+## 8. Dự đoán mong muốn khách hàng và chọn câu hỏi kế tiếp
+
+### 8.1. Vòng xử lý
+1. **Đọc tín hiệu** từ lời khách (`extract_signals`): khía cạnh, cách hiểu, độ mạnh và cụm từ trích nguyên văn. Trích dẫn không có thật trong lời khách bị loại, nên AI không tự thêm ý được.
+2. **Cập nhật xác suất** cho từng cách hiểu theo định lý Bayes (`NeedProfile`). Sáu khía cạnh: người sử dụng, ưu tiên lớn nhất, điều muốn thay đổi, nơi sử dụng, quy mô, cách sửa dữ liệu đã chốt.
+3. **Chọn câu hỏi kế tiếp** bằng bốn chiến lược luân phiên (`RotatingConductor`), tối đa 4 câu, khách bỏ qua lúc nào cũng được.
+4. **Tư vấn phương án**: mỗi bước, phương án nào khớp với mong muốn hơn thì được đề xuất, kèm lý do (`NeedAdvisor.advise`).
+5. **Khách sửa lại** bất kỳ dự đoán nào. Lời xác nhận của khách luôn thắng dự đoán. Bản đặc tả tách riêng ba nhóm: khách đã xác nhận, khách đã nói rõ, hệ thống dự đoán.
+
+### 8.2. Công thức và ví dụ tính tay
+- Cập nhật: `P(h | e) ∝ P(h) × P(e | h)`. Ban đầu ba cách hiểu đều 1/3. Lời "app" là tín hiệu vừa, khả dĩ gấp 3 lần nếu cách hiểu đó đúng. Với khía cạnh ba cách hiểu: `3 / (3 + 1 + 1) = 60%`; với hai cách hiểu: `3 / (3 + 1) = 75%`.
+- Độ bất định: `H = −Σ p·log₂p`. Information Gain của một câu hỏi: `IG = H(hiện tại) − Σ P(trả lời) × H(sau khi trả lời)`.
+- Độ khớp của phương án: trung bình xác suất các mong muốn mà nó phục vụ.
+
+**Các con số giả định, chưa đo từ khách thật:** xác suất ban đầu chia đều; tín hiệu mạnh/vừa/yếu nhân 6/3/1,5 lần; câu trả lời trực tiếp đúng ý khách 85%; trọng số độ phủ. Các tín hiệu được coi là độc lập (naive Bayes) nên xác suất có thể bị phóng đại; vì vậy giao diện không hiện quá 95% khi khách chưa xác nhận.
+
+### 8.3. Bốn chiến lược hỏi (Strategy Pattern, `IQuestionStrategy`)
+
+| Chiến lược | Hỏi khi nào | Học ý tưởng từ |
+| :--- | :--- | :--- |
+| `ConflictStrategy` | Lời khách có hai ý trái nhau hoặc khó cùng đúng | [RequireCEG](https://github.com/HarrisClover/RequireCEG): tự soát lại yêu cầu bằng đồ thị nhân quả. Ở đây chỉ dùng danh sách cặp mâu thuẫn, không dựng đồ thị |
+| `CoverageStrategy` | Đặc tả còn mục trống, hỏi mục có trọng số cao nhất | [PMAgent](https://github.com/Tomato-love-potato/PMAgent): điểm đầy đủ có trọng số; [OntoAgent](https://github.com/jdm4pku/OntoAgent): đi theo cây khái niệm, không hỏi lại nút đã rõ |
+| `VagueTermStrategy` | Khách dùng từ như "nhanh", "dễ dùng" mà chưa có con số | [Elicta](https://github.com/bowen31337/Elicta): từ điển mơ hồ soạn riêng cho từng ngôn ngữ, hỏi lại bằng đúng từ của khách |
+| `InformationGainStrategy` | Còn khía cạnh phân vân, chọn câu giảm bất định nhiều nhất | [UoT](https://github.com/zhiyuanhubj/UoT), [LearningToAsk](https://github.com/dmazzaccara/LearningToAsk), [BED-LLM](https://arxiv.org/abs/2508.21184) |
+
+Chiến lược xếp theo mức cấp thiết như bảng trên. Chiến lược vừa hỏi phải nhường lượt nếu chiến lược khác cũng có câu đáng hỏi. Muốn thêm cách hỏi thứ năm chỉ cần viết lớp mới và truyền vào `RotatingConductor` (Open/Closed).
+
+**Khác bản gốc:** UoT dựng cây nhiều lượt hỏi–đáp; ở đây các khía cạnh được coi là độc lập nên chỉ xét một lượt. LearningToAsk huấn luyện mô hình; ở đây chỉ dùng công thức Information Gain. Toàn bộ mã được viết lại bằng JavaScript, không chép từ các repo trên: UoT, LearningToAsk và OntoAgent không có file giấy phép; Elicta là MIT; PMAgent và RequireCEG là Apache-2.0.
+
+### 8.4. Kiểm chứng bằng khách hàng giả lập
+Cách đánh giá học từ [ReqElicitGym](https://arxiv.org/abs/2602.18306): khách giấu sẵn yêu cầu, đo xem người hỏi khơi ra được bao nhiêu và sớm đến đâu (TKQR). Có 12 khách, mỗi khách chạy 100 lần, bấm nhầm 15%. Chạy lại: `node --test tests/evals/question_strategies.test.js`.
+
+| Tối đa | Cách hỏi | Đoán đúng mong muốn | Khơi ra điều còn giấu | TKQR | Từ mơ hồ được làm rõ |
+| :---: | :--- | :---: | :---: | :---: | :---: |
+| 0 câu | Chỉ đọc lời mở đầu | 39,6% | 0% | – | 0% |
+| 2 câu | Bộ câu cố định | 66,5% | 21,5% | 0,551 | 0% |
+| 2 câu | Chỉ Information Gain | 61,8% | 20,0% | 0,505 | 0% |
+| 2 câu | Chỉ độ phủ | **77,7%** | **39,4%** | **0,847** | 0% |
+| 2 câu | Luân phiên | 70,0% | 36,7% | 0,814 | **100%** |
+| 4 câu | Bộ câu cố định | 90,7% | 45,8% | 0,562 | 0% |
+| 4 câu | Chỉ Information Gain | 91,8% | 43,7% | 0,566 | 0% |
+| 4 câu | Chỉ độ phủ | **92,8%** | **69,4%** | **0,870** | 0% |
+| 4 câu | Luân phiên | 90,7% | 65,8% | 0,782 | **100%** |
+
+**Đọc kết quả:**
+- Luân phiên hơn bộ câu cố định ở số điều khơi ra và ở lúc chỉ được hỏi 2 câu. Ở 4 câu, hai cách đoán đúng ngang nhau.
+- Chỉ dùng độ phủ thì đoán đúng cao hơn luân phiên một chút. Luân phiên đổi phần đó lấy việc biến từ mơ hồ thành mốc kiểm thử được.
+- Information Gain đứng một mình thua bộ câu cố định khi chỉ có 2 câu, vì nó hay hỏi lại điều đã đoán gần đúng. Do đó độ phủ được xếp trước Information Gain.
+
+**Giới hạn:** nhóm tự soạn 12 khách này, và thứ tự chiến lược cũng được chọn trên chính 12 khách đó, nên số liệu chỉ để so sánh các cách với nhau, không phải độ chính xác với khách thật. Muốn kết luận chắc hơn cần thử với người thật hoặc lời khách do người khác viết.

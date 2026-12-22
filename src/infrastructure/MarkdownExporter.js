@@ -29,6 +29,14 @@ export class MarkdownExporter extends ISpecExporter {
           .join('\n')
       : '| - | Chưa có quyết định | - |';
 
+    const needLine = (n) => `- **${n.label}:** ${n.text}${n.quotes.length ? ` (căn cứ: ${n.quotes.map((q) => `“${q}”`).join(', ')})` : ''}`;
+    const group = (title, lines) => (lines.length ? `\n**${title}**\n${lines.join('\n')}\n` : '');
+    const needsMd = [
+      group('Khách đã xác nhận:', doc.customerNeeds.filter((n) => n.confirmed).map((n) => `- **${n.label}:** ${n.text}`)),
+      group('Khách đã nói rõ:', doc.clarifications.map((c) => `- **${c.label}:** ${c.text}`)),
+      group('Hệ thống dự đoán, cần khách xác nhận:', doc.customerNeeds.filter((n) => !n.confirmed).map(needLine)),
+    ].join('');
+
     return `# BẢN ĐẶC TẢ PHẦN MỀM — ${doc.projectTitle}
 
 - **Mã phiên:** \`${session.id}\`
@@ -39,7 +47,7 @@ export class MarkdownExporter extends ISpecExporter {
 
 ### Cách hiểu ý tưởng đã xác nhận
 ${doc.understanding || '*(Chưa xác nhận)*'}
-${doc.keyProblems.length ? `\n**Vấn đề chính:**\n${doc.keyProblems.map((p) => `- ${p}`).join('\n')}\n` : ''}
+${doc.keyProblems.length ? `\n**Vấn đề chính:**\n${doc.keyProblems.map((p) => `- ${p}`).join('\n')}\n` : ''}${needsMd ? `\n### Mong muốn của khách\n${needsMd}` : ''}
 ---
 
 ## 1. Phạm vi hệ thống (Scope)

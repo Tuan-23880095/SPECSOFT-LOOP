@@ -2,7 +2,7 @@ import { el, icon } from '../dom.js';
 
 const DEFAULT_OTHER = 'Khác';
 
-/** Một câu hỏi A/B/C/D, có ô nhập riêng khi chọn D. */
+/** Một câu hỏi A/B/C/D, có ô nhập riêng khi chọn D. `letter` thay chữ cái hiển thị nếu câu ít phương án hơn. */
 export class QuestionForm {
   constructor({ number = null, question, options, example = '' }) {
     this.selectedKey = null;
@@ -19,7 +19,7 @@ export class QuestionForm {
       el(
         'button',
         { type: 'button', class: 'option', 'aria-pressed': 'false', onclick: () => this.select(opt.key) },
-        `${opt.key}. ${opt.key === 'D' ? DEFAULT_OTHER : opt.label}`
+        `${opt.letter || opt.key}. ${opt.key === 'D' ? DEFAULT_OTHER : opt.label}`
       )
     );
     this.node = el(

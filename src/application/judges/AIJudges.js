@@ -1,5 +1,6 @@
 import { IAIJudge } from '../../domain/contracts.js';
 import { JudgeIssue } from '../../domain/entities.js';
+import { findConflicts } from '../../domain/needs.js';
 
 /**
  * Strategy Pattern cho 5 AI Judge độc lập.
@@ -53,6 +54,18 @@ export class RequirementJudge extends IAIJudge {
           targetRef: 'BUSINESS_RULES',
           description: 'Thiếu Quy tắc nghiệp vụ (Business Rules) cho các thao tác nhạy cảm.',
           suggestion: 'Bổ sung ít nhất 1 quy tắc nghiệp vụ kiểm soát dữ liệu.',
+        })
+      );
+    }
+    for (const conflict of findConflicts(document.customerNeeds || [], document.clarifications || [])) {
+      issues.push(
+        new JudgeIssue({
+          id: `REQ-MT-${conflict.id}`,
+          judgeName: this.judgeName,
+          severity: 'MEDIUM',
+          targetRef: 'CUSTOMER_NEEDS',
+          description: `Mong muốn của khách có chỗ mâu thuẫn: ${conflict.message}`,
+          suggestion: 'Hỏi lại khách để chốt một hướng, rồi ghi hướng đó thành quy tắc nghiệp vụ.',
         })
       );
     }

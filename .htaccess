@@ -1,0 +1,8 @@
+# Mã nguồn không qua bước build nên tên file không đổi giữa các lần deploy.
+# Bắt trình duyệt hỏi lại máy chủ để không trộn file cũ với file mới.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css)$">
+    Header unset Expires
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

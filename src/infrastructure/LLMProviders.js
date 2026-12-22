@@ -1,5 +1,5 @@
 import { ILLMProvider } from '../domain/contracts.js';
-import { analyzeIdeaOffline, withComparison } from './DemoKnowledge.js';
+import { actorFor, analyzeIdeaOffline, isSchoolIdea, withComparison } from './DemoKnowledge.js';
 import { extractSignalsOffline, phraseQuestionOffline, withSupports } from './DemoNeeds.js';
 import { NEED_DIMENSIONS } from '../domain/needs.js';
 
@@ -30,13 +30,9 @@ export class DemoRuleBasedProvider extends ILLMProvider {
     return 'Demo Mode (Offline Rule-based)';
   }
 
-  _isSchoolExample(idea = '') {
-    return /học sinh|trường|điểm|cấp 3|thpt/i.test(idea);
-  }
-
   async completeStructured(taskType, payload) {
     const idea = payload.rawIdea || payload.document?.rawIdea || '';
-    const isSchool = this._isSchoolExample(idea);
+    const isSchool = isSchoolIdea(idea);
     const result = this._answer(taskType, payload, idea, isSchool);
     return withSupports(taskType, withComparison(taskType, result, isSchool), isSchool);
   }
@@ -201,9 +197,9 @@ export class DemoRuleBasedProvider extends ILLMProvider {
           useCases: features.slice(0, 4).map((f, idx) => ({
             id: `UC-0${idx + 1}`,
             name: f,
-            actor: actors[idx % actors.length],
+            actor: actorFor(f, actors),
             trigger: `Người dùng chọn chức năng "${f}" trên giao diện`,
-            mainFlow: `1. Xác thực quyền (${actors[idx % actors.length]}). 2. Nhập/tra cứu dữ liệu ${f}. 3. Kiểm tra quy tắc nghiệp vụ và lưu CSDL.`,
+            mainFlow: `1. Xác thực quyền (${actorFor(f, actors)}). 2. Nhập/tra cứu dữ liệu ${f}. 3. Kiểm tra quy tắc nghiệp vụ và lưu CSDL.`,
             acceptanceCriteria: [
               `Given người dùng đúng vai trò, When thực hiện ${f}, Then hệ thống lưu thành công và trả HTTP 200/201.`,
               `Given người dùng sai quyền, When truy cập ${f}, Then hệ thống từ chối HTTP 403.`,

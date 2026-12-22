@@ -1,4 +1,5 @@
 import { fillTerms, findPhrase, normalizeText, phrasePattern } from '../application/needs/language.js';
+import { isSchoolIdea } from './DemoKnowledge.js';
 
 /**
  * Phần đọc hiểu mong muốn khách ở Demo Mode: nhận tín hiệu theo cụm từ tiếng Việt.
@@ -45,14 +46,14 @@ export function extractSignalsOffline(text) {
 }
 
 const TERMS = [
-  [/học sinh|trường|điểm|thpt|phụ huynh/i, { org: 'nhà trường', client: 'phụ huynh và học sinh', record: 'điểm và hồ sơ' }],
-  [/phòng khám|bệnh/i, { org: 'phòng khám', client: 'bệnh nhân', record: 'lịch khám' }],
-  [/đặt lịch|đặt phòng|đặt chỗ|lịch hẹn/i, { org: 'cơ sở', client: 'khách đặt lịch', record: 'lịch hẹn' }],
-  [/bán hàng|cửa hàng|shop|đơn hàng|quán|tiệm|(?<!\p{L})kho(?!\p{L})/iu, { org: 'cửa hàng', client: 'khách mua', record: 'đơn hàng và tồn kho' }],
-];
+  [isSchoolIdea, { org: 'nhà trường', client: 'phụ huynh và học sinh', record: 'điểm và hồ sơ' }],
+  ['phòng khám|bệnh nhân|bệnh viện|khám bệnh', { org: 'phòng khám', client: 'bệnh nhân', record: 'lịch khám' }],
+  ['đặt lịch|đặt phòng|đặt chỗ|lịch hẹn', { org: 'cơ sở', client: 'khách đặt lịch', record: 'lịch hẹn' }],
+  ['bán hàng|cửa hàng|shop|đơn hàng|quán|tiệm|kho', { org: 'cửa hàng', client: 'khách mua', record: 'đơn hàng và tồn kho' }],
+].map(([match, terms]) => ({ terms, matches: typeof match === 'function' ? match : (idea) => Boolean(findPhrase(idea, phrasePattern(match))) }));
 
 export function phraseQuestionOffline({ rawIdea, template }) {
-  const terms = TERMS.find(([pattern]) => pattern.test(rawIdea))?.[1] || {};
+  const terms = TERMS.find((t) => t.matches(normalizeText(rawIdea)))?.terms || {};
   return { question: fillTerms(template.question, terms), options: template.options.map((o) => fillTerms(o, terms)) };
 }
 

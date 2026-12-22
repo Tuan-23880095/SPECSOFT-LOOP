@@ -310,6 +310,13 @@ const REQUEST_TIMEOUT_MS = 60000;
 /** Lỗi gọi AI kèm lời giải thích cho người dùng, không bao giờ chứa API key. */
 class LLMRequestError extends Error {}
 
+/** AI có trả lời nhưng nội dung hỏng. Thường chỉ là lỗi nhất thời nên đáng hỏi lại. */
+class MalformedReplyError extends LLMRequestError {
+  constructor() {
+    super('AI trả lời không đúng khuôn');
+  }
+}
+
 function explainStatus(status, model) {
   if (status === 400 || status === 401 || status === 403) return 'API key không đúng, hoặc không được phép dùng mô hình này';
   if (status === 404) return `không tìm thấy mô hình ${model}`;
@@ -319,6 +326,7 @@ function explainStatus(status, model) {
 
 /**
  * Template Method cho các AI gọi qua mạng: lớp con chỉ cần biết cách gửi yêu cầu và lấy chữ trả về.
+ * AI trả lời sai khuôn thì hỏi lại đúng một lần.
  * Khi AI không dùng được thì trả lời bằng Demo để vòng hỏi không đứt, và báo lý do qua onFallback.
  */
 class RemoteLLMProvider extends ILLMProvider {
@@ -331,13 +339,23 @@ class RemoteLLMProvider extends ILLMProvider {
 
   async completeStructured(taskType, payload) {
     try {
-      const result = this._parse(await this._send(buildInstruction(taskType, payload)));
-      if (!hasExpectedShape(taskType, result)) throw new LLMRequestError('AI trả lời không đúng khuôn');
-      return result;
+      const prompt = buildInstruction(taskType, payload);
+      try {
+        return await this._ask(taskType, prompt);
+      } catch (error) {
+        if (!(error instanceof MalformedReplyError)) throw error;
+        return await this._ask(taskType, prompt);
+      }
     } catch (error) {
       this._onFallback(this._explain(error));
       return this._fallback.completeStructured(taskType, payload);
     }
+  }
+
+  async _ask(taskType, prompt) {
+    const result = this._parse(await this._send(prompt));
+    if (!hasExpectedShape(taskType, result)) throw new MalformedReplyError();
+    return result;
   }
 
   /** @returns {Promise<string>} Phần chữ JSON do AI trả về. */
@@ -365,7 +383,7 @@ class RemoteLLMProvider extends ILLMProvider {
     try {
       return JSON.parse(text);
     } catch {
-      throw new LLMRequestError('AI trả lời không đúng khuôn');
+      throw new MalformedReplyError();
     }
   }
 

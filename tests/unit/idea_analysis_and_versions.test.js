@@ -5,7 +5,7 @@ import { IdeaAnalyzer } from '../../src/application/IdeaAnalyzer.js';
 import { JudgeRegistry } from '../../src/application/judges/AIJudges.js';
 import { SpecLoopOrchestrator } from '../../src/application/SpecLoopOrchestrator.js';
 import { StepFactory } from '../../src/application/steps/StepHandlers.js';
-import { UserAnswer } from '../../src/domain/entities.js';
+import { SpecSession, UserAnswer } from '../../src/domain/entities.js';
 import { DemoRuleBasedProvider } from '../../src/infrastructure/LLMProviders.js';
 import { MarkdownExporter } from '../../src/infrastructure/MarkdownExporter.js';
 import { InMemorySpecRepository, LocalStorageSpecRepository } from '../../src/infrastructure/Repositories.js';
@@ -108,4 +108,12 @@ test('Bước 2 đến 6 của Demo Mode có đủ đối sánh cho phương án
       assert.ok(prompt.options.some((o) => o.key === prompt.recommendation.key));
     }
   }
+});
+
+test('Vấn đề trùng mã hoặc thiếu mã vẫn được xử lý riêng từng cái', () => {
+  const session = new SpecSession({ id: 's', rawIdea: 'x' });
+  session.setJudgeIssues([{ id: 'REQ-02' }, { id: 'REQ-02' }, {}, {}]);
+  assert.deepEqual(session.judgeIssues.map((i) => i.id), ['REQ-02', 'REQ-02-2', 'AI', 'AI-2']);
+  session.resolveIssue('REQ-02-2');
+  assert.deepEqual(session.judgeIssues.map((i) => i.status), ['OPEN', 'RESOLVED', 'OPEN', 'OPEN']);
 });

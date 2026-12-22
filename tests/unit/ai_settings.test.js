@@ -110,6 +110,24 @@ test('Gemini dùng chung hỏng thì dùng Demo và nói đúng lý do', async (
   }
 });
 
+test('AI trả lời sai khuôn thì hỏi lại một lần, lỗi khác thì không', async (t) => {
+  // Gemini thật từng chèn một chữ lạ vào giữa JSON ở bước 6.
+  const broken = { ok: true, json: async () => ({ text: '{"actors":["Giáo viên"]幻}' }) };
+  const good = { ok: true, json: async () => ({ text: '{"actors":["Giáo viên"]}' }) };
+  const denied = { ok: false, status: 429, json: async () => ({ error: 'daily_limit' }) };
+  const ask = async (replies) => {
+    const reasons = [];
+    const calls = mockFetch(t, () => replies.shift());
+    const llm = LLMProviderFactory.create({ type: 'server', apiKey: 'ma-truy-cap', onFallback: (r) => reasons.push(r) });
+    const { actors } = await llm.completeStructured('step_2_apply', { chosen: 'Demo' });
+    t.mock.restoreAll();
+    return { actors, calls: calls.length, reasons };
+  };
+  assert.deepEqual(await ask([broken, good]), { actors: ['Giáo viên'], calls: 2, reasons: [] });
+  assert.deepEqual(await ask([broken, broken]), { actors: ['Demo'], calls: 2, reasons: ['AI trả lời không đúng khuôn'] });
+  assert.deepEqual(await ask([denied]), { actors: ['Demo'], calls: 1, reasons: ['đã hết lượt dùng chung của hôm nay'] });
+});
+
 test('Chưa có key thì không gọi mạng', async (t) => {
   const calls = mockFetch(t, () => geminiReply({}));
   for (const type of ['gemini', 'openai']) {

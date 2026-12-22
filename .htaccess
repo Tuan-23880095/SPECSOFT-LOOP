@@ -6,3 +6,8 @@
     Header set Cache-Control "no-cache"
   </FilesMatch>
 </IfModule>
+
+# Không cho tải các file và thư mục ẩn như .env, .git.
+<IfModule mod_alias.c>
+  RedirectMatch 404 "/\.(?!well-known)"
+</IfModule>

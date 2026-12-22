@@ -101,25 +101,31 @@ class AppController {
 
   _changeAi(changes) {
     this.aiSettings = { ...this.aiSettings, ...changes };
-    if (!this.aiStore.save(this.aiSettings)) toast('Trình duyệt không cho lưu. Key chỉ dùng được đến khi tải lại trang.');
+    if (!this.aiStore.save(this.aiSettings)) toast('Trình duyệt không cho lưu. Key hoặc mã chỉ dùng được đến khi tải lại trang.');
     this._applyAi();
   }
 
   /** Dùng nguồn AI đang chọn và vẽ lại khung chọn AI cho khớp. */
   _applyAi() {
     const { type, remember, keys } = this.aiSettings;
-    const needsKey = type === 'gemini' || type === 'openai';
+    const isShared = type === 'server';
+    const needsKey = isShared || type === 'gemini' || type === 'openai';
+    const secret = isShared ? 'mã' : 'key';
     const apiKey = keys[type] || '';
     $('providerSelect').value = type;
     $('apiKeyInput').value = apiKey;
     $('rememberKey').checked = remember;
     $('apiKeyWrap').classList.toggle('hidden', !needsKey);
     $('forgetKeyBtn').classList.toggle('hidden', !apiKey);
-    $('keyHint').textContent = remember
-      ? 'Key được lưu trên trình duyệt này cho đến khi bạn xóa. Đừng chọn khi dùng máy chung.'
-      : 'Key còn khi tải lại trang và mất khi đóng thẻ này.';
+    $('apiKeyLabel').textContent = isShared ? 'Mã truy cập' : 'API key';
+    $('rememberLabel').textContent = `Nhớ ${secret} trên máy này`;
+    $('forgetKeyBtn').textContent = `Xóa ${secret} đã lưu`;
+    const kept = remember
+      ? 'Được lưu trên trình duyệt này cho đến khi bạn xóa. Đừng chọn khi dùng máy chung.'
+      : 'Còn khi tải lại trang và mất khi đóng thẻ này.';
+    $('keyHint').textContent = isShared ? `Mã do chủ dự án cấp, không cần API key riêng. ${kept}` : kept;
     const name = $('providerSelect').selectedOptions[0].dataset.short;
-    $('aiLabel').textContent = `AI: ${name}${needsKey && !apiKey ? ' (chưa có key)' : ''}`;
+    $('aiLabel').textContent = `AI: ${name}${needsKey && !apiKey ? ` (chưa có ${secret})` : ''}`;
     this.orchestrator = this._buildOrchestrator({
       type,
       apiKey,
@@ -133,7 +139,7 @@ class AppController {
     $('rememberKey').addEventListener('change', (e) => this._changeAi({ remember: e.target.checked }));
     $('forgetKeyBtn').addEventListener('click', () => {
       this._changeKey('');
-      toast('Đã xóa API key khỏi trình duyệt này.');
+      toast('Đã xóa khỏi trình duyệt này.');
     });
     document.addEventListener('click', (e) => {
       if (!$('aiMenu').contains(e.target)) $('aiMenu').open = false;

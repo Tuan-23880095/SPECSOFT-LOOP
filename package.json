@@ -4,6 +4,7 @@
   "type": "module",
   "description": "SPECSOFT LOOP - Hệ thống AI hỗ trợ xây dựng và hoàn thiện đặc tả phần mềm",
   "scripts": {
-    "test": "node --test tests/**/*.test.js"
+    "test": "node --test tests/**/*.test.js",
+    "test:server": "php tests/server/gemini_gateway.test.php"
   }
 }

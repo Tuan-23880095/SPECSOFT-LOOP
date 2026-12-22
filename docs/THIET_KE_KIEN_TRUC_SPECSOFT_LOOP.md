@@ -50,6 +50,10 @@ Hình được vẽ lại từ `SpecDocument` sau mỗi quyết định, chạy 
 
 Bước 1 có thêm `IdeaAnalyzer` (tầng Application): hệ thống nói lại cách hiểu ý tưởng để người dùng xác nhận hoặc sửa trước khi vào vòng hỏi đáp.
 
+### 1.1d. Gemini dùng chung qua máy chủ
+
+`ServerGeminiProvider` là một `ILLMProvider` nữa, nên Domain và Application không đổi. Trình duyệt gửi mã truy cập tới `api/gemini.php`; `GeminiGateway` kiểm tra mã, nhiệm vụ, độ dài và số lượt trong ngày, rồi mới gọi Google bằng key trong `.env` đặt ngoài thư mục web. Hàm gửi mạng được truyền vào `GeminiGateway`, nên kiểm thử được mà không cần key.
+
 ### 1.2. Lý do lựa chọn (phù hợp ngữ cảnh)
 - **Phù hợp quy mô & đội ngũ**: Triển khai đơn giản trên 1 tiến trình web, dễ debug và demo vấn đáp, nhưng vẫn tách biệt rõ module (`clarification`, `spec_builder`, `ai_judges`, `export`).
 - **Tính tiến hóa cao**: Có thể thay thế LLM (từ Mock → Ollama local `qwen3.6:27b` → Gemini/OpenAI API) hoặc thay CSDL (SQLite → PostgreSQL) mà **không sửa một dòng code nào ở tầng Domain/Application**.
@@ -251,7 +255,8 @@ Vận dụng nguyên tắc **chọn giải pháp lưu trữ phù hợp ngữ c�
    - Kiểm tra `SpecDocument.toMarkdown()` xuất đúng định dạng.
 2. **Integration Test**:
    - Kiểm thử trọn vẹn vòng lặp 8 bước → chạy 5 AI Judge → phát hiện lỗi → sửa lỗi → chạy lại Judge → xuất bản đặc tả.
-3. **Contract / Smoke Test**:
+3. **Server Test** (`npm run test:server`): kiểm tra `GeminiGateway` với hàm gửi giả: mã truy cập, giới hạn lượt, từ chối yêu cầu lạ, không lộ key.
+4. **Contract / Smoke Test**:
    - Kiểm thử kết nối thực tế với `ILLMProvider` (Ollama/API) và fallback khi LLM trả JSON lỗi.
 
 ---

@@ -1,10 +1,11 @@
 const NAME = 'specsoft:ai-settings';
-export const PROVIDER_TYPES = Object.freeze(['demo', 'gemini', 'ollama', 'openai']);
+export const PROVIDER_TYPES = Object.freeze(['demo', 'server', 'gemini', 'ollama', 'openai']);
 
 /**
  * Nhớ nguồn AI và API key ngay trong trình duyệt của người dùng, không gửi về máy chủ của web.
  * - Mặc định: key nằm trong sessionStorage, còn khi tải lại trang và mất khi đóng thẻ.
  * - Người dùng chọn nhớ: key nằm trong localStorage, còn cho đến khi bấm xóa.
+ * Với nguồn 'server' (Gemini dùng chung), key ở đây là mã truy cập, không phải API key.
  * Mỗi nguồn AI giữ key riêng để key của nơi này không bị gửi sang nơi khác.
  */
 export class AiSettingsStore {

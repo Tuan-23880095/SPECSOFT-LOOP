@@ -66,6 +66,7 @@ export function hasExpectedShape(taskType, result) {
  * Adapter + Strategy Pattern cho các LLM Provider:
  * - DemoRuleBasedProvider: chạy offline/demo mượt mà không cần API key.
  * - GeminiLLMProvider: gọi trực tiếp Google Gemini REST API.
+ * - ServerGeminiProvider: gọi Gemini qua máy chủ của web, dùng key chung và mã truy cập.
  * - OpenAICompatibleProvider: gọi OpenAI, Groq, OpenRouter hoặc Ollama local.
  */
 export class DemoRuleBasedProvider extends ILLMProvider {
@@ -351,8 +352,13 @@ class RemoteLLMProvider extends ILLMProvider {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    if (!resp.ok) throw new LLMRequestError(explainStatus(resp.status, this.model));
+    if (!resp.ok) throw new LLMRequestError(await this._explainResponse(resp));
     return resp.json();
+  }
+
+  /** Lời giải thích khi máy chủ AI trả về mã lỗi. */
+  async _explainResponse(resp) {
+    return explainStatus(resp.status, this.model);
   }
 
   _parse(text) {
@@ -391,6 +397,42 @@ export class GeminiLLMProvider extends RemoteLLMProvider {
   }
 }
 
+const SERVER_ERRORS = Object.freeze({
+  not_configured: 'máy chủ chưa được cài API key',
+  access_code: 'mã truy cập không đúng',
+  too_large: 'bản đặc tả quá dài',
+  daily_limit: 'đã hết lượt dùng chung của hôm nay',
+  gemini_quota: 'API key dùng chung đã hết lượt gọi, hãy chờ một lát',
+  gemini_rejected: 'Google không chấp nhận API key trên máy chủ',
+  gemini_unavailable: 'máy chủ Gemini đang không trả lời',
+});
+
+/** Gọi Gemini qua api/gemini.php. Key nằm trên máy chủ, trình duyệt chỉ gửi mã truy cập. */
+export class ServerGeminiProvider extends RemoteLLMProvider {
+  constructor({ accessCode, endpoint = './api/gemini.php', onFallback }) {
+    super({ model: GEMINI_MODEL, onFallback });
+    this.accessCode = accessCode;
+    this.endpoint = endpoint;
+  }
+
+  get providerName() {
+    return `Google Gemini dùng chung (${this.model})`;
+  }
+
+  async _send(prompt) {
+    if (!this.accessCode) throw new LLMRequestError('chưa nhập mã truy cập');
+    // Header chỉ nhận ký tự ASCII; mã có dấu chắc chắn sai nên báo luôn.
+    if (!/^[\x21-\x7e]+$/.test(this.accessCode)) throw new LLMRequestError(SERVER_ERRORS.access_code);
+    const data = await this._post(this.endpoint, { 'X-Access-Code': this.accessCode }, { prompt });
+    return data?.text || '';
+  }
+
+  async _explainResponse(resp) {
+    const { error } = await resp.json().catch(() => ({}));
+    return SERVER_ERRORS[error] || `máy chủ của web báo lỗi ${resp.status}`;
+  }
+}
+
 export class OpenAICompatibleProvider extends RemoteLLMProvider {
   constructor({ baseUrl = 'http://localhost:11434/v1', apiKey = 'ollama', model = 'qwen3.6:27b', onFallback }) {
     super({ model, onFallback });
@@ -416,6 +458,8 @@ export class OpenAICompatibleProvider extends RemoteLLMProvider {
 export class LLMProviderFactory {
   static create(config = { type: 'demo' }) {
     switch (config.type) {
+      case 'server':
+        return new ServerGeminiProvider({ accessCode: config.apiKey, onFallback: config.onFallback });
       case 'gemini':
         return new GeminiLLMProvider({ apiKey: config.apiKey, model: config.model, onFallback: config.onFallback });
       case 'openai':

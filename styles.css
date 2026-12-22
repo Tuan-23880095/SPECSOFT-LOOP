@@ -60,6 +60,9 @@ a { color: var(--luc-bo-de); }
 .ai-panel label { display: block; font-weight: 600; margin-bottom: 6px; }
 .ai-panel select, .ai-panel input { width: 100%; min-height: 44px; padding: 0 10px; border: 1px solid #94a3ad; border-radius: 8px; background: #fff; }
 #apiKeyWrap { margin-top: 14px; }
+.ai-panel .check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 6px 0 0; font-weight: 500; cursor: pointer; }
+.ai-panel .check input { width: 20px; min-height: 20px; height: 20px; margin: 0; accent-color: var(--luc-bo-de); }
+#forgetKeyBtn { margin-top: 12px; }
 .hint { margin-top: 6px; font-size: 0.86rem; color: var(--chu-phu); }
 
 /* Khung trang */

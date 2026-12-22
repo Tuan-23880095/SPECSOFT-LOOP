@@ -20,3 +20,9 @@ npm test
   npx serve .
   ```
 - **Hostinger Git Auto-deploy:** Kéo thẳng nhánh `main` của repo `Tuan-23880095/SPECSOFT-LOOP` về thư mục web gốc (không cần build step, hoạt động ngay ở chế độ Demo Mode hoặc kết nối Gemini / Ollama / OpenAI API).
+
+## API key
+
+- Nhập ở menu **AI** góc phải trên. Mặc định key còn khi tải lại trang và mất khi đóng thẻ (`sessionStorage`). Chọn **Nhớ key trên máy này** để lưu lâu dài (`localStorage`), bấm **Xóa key đã lưu** để xóa.
+- Key chỉ gửi thẳng tới nhà cung cấp AI đang chọn, không qua máy chủ của web. Mỗi nguồn AI giữ key riêng. Key nằm trong trình duyệt ở dạng chữ thường nên không dùng tính năng nhớ trên máy chung.
+- Khi AI không trả lời được, web báo lý do và dùng câu trả lời Demo cho phần đó.

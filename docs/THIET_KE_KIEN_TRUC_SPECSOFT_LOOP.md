@@ -54,6 +54,10 @@ Bước 1 có thêm `IdeaAnalyzer` (tầng Application): hệ thống nói lại
 
 `ServerGeminiProvider` là một `ILLMProvider` nữa, nên Domain và Application không đổi. Trình duyệt gửi mã truy cập tới `api/gemini.php`; `GeminiGateway` kiểm tra mã, nhiệm vụ, độ dài và số lượt trong ngày, rồi mới gọi Google bằng key trong `.env` đặt ngoài thư mục web. Hàm gửi mạng được truyền vào `GeminiGateway`, nên kiểm thử được mà không cần key.
 
+### 1.1e. Lưu dự án trên máy chủ
+
+`ArchivedSpecRepository` (Decorator Pattern) bọc `ISpecRepository` của trình duyệt: lưu như cũ rồi gửi thêm một bản tới `api/projects.php`. `ProjectStore` giữ bảng `projects` trong SQLite, gồm cột thường để liệt kê và cột `session_json` để mở lại toàn bộ (SQL + JSON Document, mục 3). `ProjectArchive` cho phép mọi người gửi lên nhưng chỉ đọc được khi có `OWNER_CODE`.
+
 ### 1.2. Lý do lựa chọn (phù hợp ngữ cảnh)
 - **Phù hợp quy mô & đội ngũ**: Triển khai đơn giản trên 1 tiến trình web, dễ debug và demo vấn đáp, nhưng vẫn tách biệt rõ module (`clarification`, `spec_builder`, `ai_judges`, `export`).
 - **Tính tiến hóa cao**: Có thể thay thế LLM (từ Mock → Ollama local `qwen3.6:27b` → Gemini/OpenAI API) hoặc thay CSDL (SQLite → PostgreSQL) mà **không sửa một dòng code nào ở tầng Domain/Application**.

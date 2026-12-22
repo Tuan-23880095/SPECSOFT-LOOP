@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+require __DIR__ . '/EnvFile.php';
 require __DIR__ . '/GeminiGateway.php';
 
 // Trên Hostinger, file này nằm ở <tên miền>/public_html/public_html/specsoft-loop/api,

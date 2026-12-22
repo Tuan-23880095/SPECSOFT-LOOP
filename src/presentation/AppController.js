@@ -6,17 +6,19 @@ import { StepFactory } from '../application/steps/StepHandlers.js';
 import { AiSettingsStore } from '../infrastructure/AiSettingsStore.js';
 import { LLMProviderFactory } from '../infrastructure/LLMProviders.js';
 import { MarkdownExporter } from '../infrastructure/MarkdownExporter.js';
-import { createBrowserRepository } from '../infrastructure/Repositories.js';
+import { ArchivedSpecRepository, createBrowserRepository } from '../infrastructure/Repositories.js';
+import { ServerProjectArchive } from '../infrastructure/ServerProjectArchive.js';
 import { SvgSceneRenderer } from '../infrastructure/SvgSceneRenderer.js';
 import { el, toast } from './dom.js';
 import { IllustrationPanel } from './views/IllustrationPanel.js';
 import { JudgePanel } from './views/JudgePanel.js';
 import { renderProjects, renderVersions } from './views/LibraryViews.js';
 import { SpecView } from './views/SpecView.js';
+import { UsageView } from './views/UsageView.js';
 import { WorkspaceView } from './views/WorkspaceView.js';
 
 const $ = (id) => document.getElementById(id);
-const VIEWS = ['trang-chu', 'du-an', 'lich-su', 'tro-giup'];
+const VIEWS = ['trang-chu', 'du-an', 'lich-su', 'tro-giup', 'lich-su-dung'];
 const SESSION_EVENTS = ['session:started', 'needs:updated', 'spec:updated', 'judges:completed', 'issue:resolved', 'spec:finalized'];
 
 /**
@@ -25,7 +27,9 @@ const SESSION_EVENTS = ['session:started', 'needs:updated', 'spec:updated', 'jud
 class AppController {
   constructor() {
     this.eventBus = new EventBus();
-    this.repo = createBrowserRepository();
+    const archive = new ServerProjectArchive();
+    this.repo = new ArchivedSpecRepository(createBrowserRepository(), archive);
+    this.usageView = new UsageView({ root: $('view-lich-su-dung'), archive });
     this.stepFactory = new StepFactory();
     this.judgeRegistry = new JudgeRegistry();
     this.exporter = new MarkdownExporter();
@@ -251,6 +255,7 @@ class AppController {
       });
     }
     if (name === 'lich-su') this._renderVersions();
+    if (name === 'lich-su-dung') this.usageView.render();
     for (const view of VIEWS) $(`view-${view}`).classList.toggle('hidden', view !== name);
     for (const link of document.querySelectorAll('.mainnav a')) {
       if (link.hash === `#${name}`) link.setAttribute('aria-current', 'page');

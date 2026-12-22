@@ -261,6 +261,10 @@ a { color: var(--luc-bo-de); }
 .project-list li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(150px, 1fr) auto auto; gap: 24px; align-items: center; }
 .project-list h2 { font-size: 1.12rem; }
 .project-main p, .project-time { color: var(--chu-phu); font-size: 0.92rem; }
+.owner-form { display: grid; justify-items: start; gap: 6px; max-width: 420px; }
+.owner-form label { font-weight: 600; }
+.owner-form .btn { margin-top: 8px; }
+.usage-detail { display: grid; gap: 16px; }
 .project-list .current { border-color: var(--luc-bo-de); }
 .project-progress { display: grid; gap: 6px; font-size: 0.88rem; }
 .bar { height: 6px; border-radius: 3px; background: var(--bac-suong); overflow: hidden; }

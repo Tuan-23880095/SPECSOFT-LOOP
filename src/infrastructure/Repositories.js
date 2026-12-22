@@ -113,6 +113,35 @@ export class LocalStorageSpecRepository extends ISpecRepository {
 }
 
 /**
+ * Decorator Pattern: lưu ở nơi chính như thường, rồi gửi thêm một bản lên máy chủ.
+ * Người dùng không phải chờ máy chủ, và chỉ đọc lại từ nơi chính.
+ */
+export class ArchivedSpecRepository extends ISpecRepository {
+  /**
+   * @param {ISpecRepository} inner
+   * @param {{ send: (session: SpecSession) => Promise<void> }} archive
+   */
+  constructor(inner, archive) {
+    super();
+    this.inner = inner;
+    this.archive = archive;
+  }
+
+  async save(session) {
+    await this.inner.save(session);
+    this.archive.send(session);
+  }
+
+  async findById(sessionId) {
+    return this.inner.findById(sessionId);
+  }
+
+  async listAll() {
+    return this.inner.listAll();
+  }
+}
+
+/**
  * Chọn nơi lưu phù hợp với trình duyệt: dùng LocalStorage khi được phép,
  * nếu trình duyệt chặn (chế độ riêng tư, khung nhúng) thì lưu tạm trong bộ nhớ.
  */

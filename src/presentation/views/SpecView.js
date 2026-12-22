@@ -44,7 +44,8 @@ export function buildSpec(session) {
   ];
 }
 
-function buildTrace(session) {
+/** Danh sách các quyết định đã chọn ở từng bước. */
+export function buildTrace(session) {
   if (!session.decisions.length) return [el('p', { class: 'empty' }, 'Chưa có quyết định nào.')];
   return [
     el(

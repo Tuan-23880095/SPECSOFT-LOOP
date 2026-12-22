@@ -38,3 +38,11 @@ Người có mã truy cập chọn **Gemini dùng chung** ở menu **AI** và nh
 - Máy chủ chỉ nhận các nhiệm vụ của SPECSOFT LOOP, cố định một mô hình, giới hạn độ dài và tổng số lượt mỗi ngày (`DAILY_LIMIT`).
 - Đổi `ACCESS_CODE` là mã cũ hết hiệu lực ngay.
 - Kiểm thử phần máy chủ: `npm run test:server` (cần PHP >= 8.1).
+
+## Lịch sử dùng ứng dụng (cơ sở dữ liệu trên máy chủ)
+
+Mỗi lần dự án thay đổi, trình duyệt gửi một bản tới `api/projects.php`, lưu vào SQLite ở `specsoft-loop-data/du-an.sqlite`, ngoài vùng web. Người dùng vẫn mở lại dự án của mình từ trình duyệt.
+
+Chủ trang xem tất cả dự án ở `#lich-su-dung` (liên kết trong trang Trợ giúp) bằng `OWNER_CODE` trong `.env`. Mã này phải khác `ACCESS_CODE`; mã dùng chung không xem được lịch sử. Không lưu địa chỉ IP hay API key.
+
+Giới hạn để không bị làm đầy ổ đĩa: 1 MB mỗi dự án, 300 dự án mới mỗi ngày, tổng 500 MB.

@@ -35,7 +35,26 @@ class BaseStepHandler extends IStepHandler {
       explanation: res.explanation,
       options: res.options,
       allowCustom: true,
+      recommendation: res.recommendation || null,
+      extraQuestions: this.extraQuestions(),
     });
+  }
+
+  /** Câu hỏi phụ của bước; mặc định không có. */
+  extraQuestions() {
+    return [];
+  }
+
+  collectDecisions(prompt, answer) {
+    return [
+      {
+        stepNumber: this._stepNumber,
+        question: prompt.question,
+        selectedKey: answer.selectedKey,
+        selectedLabel: this.resolveSelectedLabel(prompt, answer),
+        customText: answer.customText,
+      },
+    ];
   }
 
   resolveSelectedLabel(prompt, answer) {
@@ -47,13 +66,65 @@ class BaseStepHandler extends IStepHandler {
   }
 }
 
+const CLARIFICATIONS = Object.freeze([
+  {
+    id: 'specPurpose',
+    question: 'Bạn muốn bản đặc tả cuối cùng để làm gì?',
+    example: 'đủ rõ để giao cho AI hoặc nhóm lập trình triển khai.',
+    options: [
+      { key: 'A', label: 'Làm bản mẫu (prototype)' },
+      { key: 'B', label: 'Triển khai thật' },
+      { key: 'C', label: 'Báo cáo, thẩm định' },
+      { key: 'D', label: 'Khác' },
+    ],
+  },
+  {
+    id: 'missingInfoPolicy',
+    question: 'Khi thiếu thông tin, hệ thống nên làm gì?',
+    example: 'hệ thống đưa ra 3 mức quy mô để chọn thay vì tự đoán.',
+    options: [
+      { key: 'A', label: 'Dừng và hỏi ngay' },
+      { key: 'B', label: 'Đưa ra lựa chọn để bạn chọn' },
+      { key: 'C', label: 'Tạo giả định tạm, có cảnh báo' },
+      { key: 'D', label: 'Khác' },
+    ],
+  },
+]);
+
 export class Step1ClarifyIdea extends BaseStepHandler {
   constructor() {
     super(1, 'Làm rõ ý tưởng', 'clarify_idea');
   }
 
+  extraQuestions() {
+    return CLARIFICATIONS;
+  }
+
+  /** Các câu hỏi phụ đã được trả lời, kèm nhãn đã chọn. */
+  _answeredExtras(answer) {
+    return CLARIFICATIONS.filter((q) => answer.extraAnswers[q.id]).map((q) => {
+      const { selectedKey, customText = '' } = answer.extraAnswers[q.id];
+      return { ...q, selectedKey, customText, label: this.resolveSelectedLabel(q, { selectedKey, customText }) };
+    });
+  }
+
+  collectDecisions(prompt, answer) {
+    const extras = this._answeredExtras(answer).map((q) => ({
+      stepNumber: 1,
+      question: q.question,
+      selectedKey: q.selectedKey,
+      selectedLabel: q.label,
+      customText: q.customText,
+    }));
+    return [...super.collectDecisions(prompt, answer), ...extras];
+  }
+
   async applyAnswer(session, answer, llm, lastPrompt) {
     const chosen = this.resolveSelectedLabel(lastPrompt, answer);
+    if (answer.understanding) session.document.understanding = answer.understanding;
+    for (const extra of this._answeredExtras(answer)) {
+      session.document[extra.id] = extra.label;
+    }
     const res = await llm.completeStructured('step_1_apply', {
       rawIdea: session.rawIdea,
       chosen,

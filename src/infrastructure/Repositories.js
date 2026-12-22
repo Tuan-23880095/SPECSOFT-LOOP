@@ -53,6 +53,7 @@ export class LocalStorageSpecRepository extends ISpecRepository {
     const sessions = this._readTable('spec_sessions');
     const decisions = this._readTable('decisions');
     const issues = this._readTable('judge_issues');
+    const versions = this._readTable('spec_versions');
 
     sessions[session.id] = {
       id: session.id,
@@ -60,16 +61,19 @@ export class LocalStorageSpecRepository extends ISpecRepository {
       currentStep: session.currentStep,
       status: session.status,
       judgeRounds: session.judgeRounds,
+      analysis: session.analysis,
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
       specDocumentJson: JSON.parse(JSON.stringify(session.document)),
     };
     decisions[session.id] = session.decisions;
     issues[session.id] = session.judgeIssues;
+    versions[session.id] = session.versions;
 
     this._writeTable('spec_sessions', sessions);
     this._writeTable('decisions', decisions);
     this._writeTable('judge_issues', issues);
+    this._writeTable('spec_versions', versions);
   }
 
   async findById(sessionId) {
@@ -84,6 +88,8 @@ export class LocalStorageSpecRepository extends ISpecRepository {
       currentStep: row.currentStep,
       status: row.status,
       judgeRounds: row.judgeRounds,
+      analysis: row.analysis,
+      versions: this._readTable('spec_versions')[sessionId] || [],
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       document: row.specDocumentJson,
@@ -101,5 +107,20 @@ export class LocalStorageSpecRepository extends ISpecRepository {
       if (s) list.push(s);
     }
     return list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+}
+
+/**
+ * Chọn nơi lưu phù hợp với trình duyệt: dùng LocalStorage khi được phép,
+ * nếu trình duyệt chặn (chế độ riêng tư, khung nhúng) thì lưu tạm trong bộ nhớ.
+ */
+export function createBrowserRepository() {
+  try {
+    const probe = '__specsoft_probe__';
+    localStorage.setItem(probe, '1');
+    localStorage.removeItem(probe);
+    return new LocalStorageSpecRepository();
+  } catch {
+    return new InMemorySpecRepository();
   }
 }

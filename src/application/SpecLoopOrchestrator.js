@@ -1,4 +1,5 @@
 import { SessionStatus, SpecSession } from '../domain/entities.js';
+import { IdeaAnalyzer } from './IdeaAnalyzer.js';
 
 /**
  * Application Service điều phối vòng lặp SPECSOFT LOOP.
@@ -13,28 +14,48 @@ export class SpecLoopOrchestrator {
    * @param {import('./judges/AIJudges.js').JudgeRegistry} deps.judgeRegistry
    * @param {import('./EventBus.js').EventBus} deps.eventBus
    * @param {import('../domain/contracts.js').ISpecExporter} deps.exporter
+   * @param {IdeaAnalyzer} [deps.ideaAnalyzer]
    */
-  constructor({ repository, llmProvider, stepFactory, judgeRegistry, eventBus, exporter }) {
+  constructor({ repository, llmProvider, stepFactory, judgeRegistry, eventBus, exporter, ideaAnalyzer = new IdeaAnalyzer() }) {
     this.repo = repository;
     this.llm = llmProvider;
     this.stepFactory = stepFactory;
     this.judgeRegistry = judgeRegistry;
     this.eventBus = eventBus;
     this.exporter = exporter;
+    this.ideaAnalyzer = ideaAnalyzer;
     /** @type {Map<string, import('../domain/entities.js').StepPrompt>} */
     this._promptCache = new Map();
   }
 
-  async startSession(rawIdea) {
+  /**
+   * Phân tích ý tưởng và mở phiên mới. Nếu `reuseSessionId` còn ở bước 1 và chưa có
+   * quyết định nào thì phân tích lại ngay trên phiên đó, không tạo thêm dự án trùng.
+   */
+  async startSession(rawIdea, { reuseSessionId = null } = {}) {
     if (!rawIdea || !rawIdea.trim()) {
       throw new Error('Ý tưởng phần mềm không được để trống.');
     }
-    const id = `spec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const previous = reuseSessionId ? await this.repo.findById(reuseSessionId) : null;
+    const canReuse = previous && previous.currentStep === 1 && previous.decisions.length === 0;
+    const id = canReuse ? previous.id : `spec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const session = new SpecSession({ id, rawIdea: rawIdea.trim(), currentStep: 1 });
+    session.analysis = await this.ideaAnalyzer.analyze(session.rawIdea, this.llm);
+    session.document.understanding = session.analysis.summary;
+    session.document.keyProblems = session.analysis.problems;
     await this.repo.save(session);
     const prompt = await this.getCurrentPrompt(session.id);
     this.eventBus.publish('session:started', { session, prompt });
     return { session, prompt };
+  }
+
+  async getSession(sessionId) {
+    return this.repo.findById(sessionId);
+  }
+
+  async listSessions() {
+    const sessions = await this.repo.listAll();
+    return sessions.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
   async getCurrentPrompt(sessionId) {
@@ -56,14 +77,10 @@ export class SpecLoopOrchestrator {
     const lastPrompt = this._promptCache.get(cacheKey) || (await handler.generatePrompt(session, this.llm));
 
     await handler.applyAnswer(session, userAnswer, this.llm, lastPrompt);
-    const selectedLabel = handler.resolveSelectedLabel(lastPrompt, userAnswer);
-    session.recordDecision({
-      stepNumber: stepNum,
-      question: lastPrompt.question,
-      selectedKey: userAnswer.selectedKey,
-      selectedLabel,
-      customText: userAnswer.customText,
-    });
+    for (const decision of handler.collectDecisions(lastPrompt, userAnswer)) {
+      session.recordDecision(decision);
+    }
+    session.recordVersion(`Hoàn thành bước ${stepNum}: ${handler.stepTitle}`);
 
     if (stepNum < 8) {
       session.currentStep = stepNum + 1;
@@ -109,6 +126,7 @@ export class SpecLoopOrchestrator {
         statement: fixNote.trim(),
         sourceStep: 7,
       });
+      session.recordVersion(`Khắc phục vấn đề ${issueId} từ AI Judge`);
     }
     await this.repo.save(session);
     this.eventBus.publish('issue:resolved', { session, issue });

@@ -9,22 +9,22 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/images/apple-touch-icon.png?v=20261222" />
   <meta name="theme-color" content="#0F6B55" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" />
-  <link rel="stylesheet" href="./styles.css?v=20261222e" />
+  <link rel="stylesheet" href="./styles.css?v=20261222f" />
   <!-- Bản trước cho trình duyệt giữ các file này 7 ngày, nên đổi địa chỉ để không lẫn mã cũ với mã mới.
        Từ nay .htaccess bắt trình duyệt hỏi lại máy chủ; có thể bỏ khối này sau 2026-12-30. -->
   <script type="importmap">
   {
     "imports": {
-      "./src/application/EventBus.js": "./src/application/EventBus.js?v=20261222e",
-      "./src/application/SpecLoopOrchestrator.js": "./src/application/SpecLoopOrchestrator.js?v=20261222e",
-      "./src/application/judges/AIJudges.js": "./src/application/judges/AIJudges.js?v=20261222e",
-      "./src/application/steps/StepHandlers.js": "./src/application/steps/StepHandlers.js?v=20261222e",
-      "./src/domain/contracts.js": "./src/domain/contracts.js?v=20261222e",
-      "./src/domain/entities.js": "./src/domain/entities.js?v=20261222e",
-      "./src/infrastructure/AiSettingsStore.js": "./src/infrastructure/AiSettingsStore.js?v=20261222e",
-      "./src/infrastructure/LLMProviders.js": "./src/infrastructure/LLMProviders.js?v=20261222e",
-      "./src/infrastructure/MarkdownExporter.js": "./src/infrastructure/MarkdownExporter.js?v=20261222e",
-      "./src/infrastructure/Repositories.js": "./src/infrastructure/Repositories.js?v=20261222e"
+      "./src/application/EventBus.js": "./src/application/EventBus.js?v=20261222f",
+      "./src/application/SpecLoopOrchestrator.js": "./src/application/SpecLoopOrchestrator.js?v=20261222f",
+      "./src/application/judges/AIJudges.js": "./src/application/judges/AIJudges.js?v=20261222f",
+      "./src/application/steps/StepHandlers.js": "./src/application/steps/StepHandlers.js?v=20261222f",
+      "./src/domain/contracts.js": "./src/domain/contracts.js?v=20261222f",
+      "./src/domain/entities.js": "./src/domain/entities.js?v=20261222f",
+      "./src/infrastructure/AiSettingsStore.js": "./src/infrastructure/AiSettingsStore.js?v=20261222f",
+      "./src/infrastructure/LLMProviders.js": "./src/infrastructure/LLMProviders.js?v=20261222f",
+      "./src/infrastructure/MarkdownExporter.js": "./src/infrastructure/MarkdownExporter.js?v=20261222f",
+      "./src/infrastructure/Repositories.js": "./src/infrastructure/Repositories.js?v=20261222f"
     }
   }
   </script>
@@ -70,14 +70,15 @@
           <label for="providerSelect">Nguồn AI</label>
           <select id="providerSelect">
             <option value="demo" data-short="Demo">Demo (không cần API key)</option>
-            <option value="gemini" data-short="Gemini">Google Gemini</option>
+            <option value="server" data-short="Gemini dùng chung">Gemini dùng chung (cần mã truy cập)</option>
+            <option value="gemini" data-short="Gemini">Google Gemini (key của bạn)</option>
             <option value="ollama" data-short="Ollama">Ollama trên máy (qwen3.6:27b)</option>
             <option value="openai" data-short="OpenAI">API tương thích OpenAI</option>
           </select>
           <div id="apiKeyWrap" class="hidden">
-            <label for="apiKeyInput">API key</label>
+            <label for="apiKeyInput" id="apiKeyLabel">API key</label>
             <input id="apiKeyInput" type="password" autocomplete="off" />
-            <label class="check"><input id="rememberKey" type="checkbox" /> Nhớ key trên máy này</label>
+            <label class="check"><input id="rememberKey" type="checkbox" /> <span id="rememberLabel">Nhớ key trên máy này</span></label>
             <p class="hint" id="keyHint"></p>
             <button type="button" class="btn btn-quiet hidden" id="forgetKeyBtn">Xóa key đã lưu</button>
           </div>
@@ -144,6 +145,7 @@
         <article class="card">
           <h2>Nguồn AI và dữ liệu</h2>
           <p>Demo dùng câu hỏi dựng sẵn và nhận ý khách theo cụm từ, không gọi mạng. Muốn AI thật trả lời, chọn nguồn khác ở góc phải thanh đầu trang.</p>
+          <p>Có mã truy cập do chủ dự án cấp thì chọn Gemini dùng chung, không cần API key riêng. Số lượt dùng chung mỗi ngày có giới hạn.</p>
           <p>Nếu nguồn AI đã chọn không trả lời được, hệ thống tự dùng dữ liệu Demo cho lần đó.</p>
           <p>Dự án được lưu trong chính trình duyệt này. Xóa dữ liệu trình duyệt là mất, nên hãy tải file .md để giữ lại.</p>
         </article>
@@ -153,6 +155,6 @@
 
   <dialog id="presentation" class="presentation" aria-label="Trình bày hình minh họa"></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./src/presentation/AppController.js?v=20261222e"></script>
+  <script type="module" src="./src/presentation/AppController.js?v=20261222f"></script>
 </body>
 </html>

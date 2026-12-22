@@ -24,5 +24,17 @@ npm test
 ## API key
 
 - Nhập ở menu **AI** góc phải trên. Mặc định key còn khi tải lại trang và mất khi đóng thẻ (`sessionStorage`). Chọn **Nhớ key trên máy này** để lưu lâu dài (`localStorage`), bấm **Xóa key đã lưu** để xóa.
-- Key chỉ gửi thẳng tới nhà cung cấp AI đang chọn, không qua máy chủ của web. Mỗi nguồn AI giữ key riêng. Key nằm trong trình duyệt ở dạng chữ thường nên không dùng tính năng nhớ trên máy chung.
+- Với nguồn Gemini, OpenAI và Ollama, key chỉ gửi thẳng tới nhà cung cấp AI đang chọn, không qua máy chủ của web. Mỗi nguồn AI giữ key riêng. Key nằm trong trình duyệt ở dạng chữ thường nên không dùng tính năng nhớ trên máy chung.
 - Khi AI không trả lời được, web báo lý do và dùng câu trả lời Demo cho phần đó.
+
+## Gemini dùng chung (key trong `.env` trên máy chủ)
+
+Người có mã truy cập chọn **Gemini dùng chung** ở menu **AI** và nhập mã, không cần API key riêng. Trình duyệt gọi `api/gemini.php`; file này đọc key từ `.env` rồi gọi Gemini. Người không có mã vẫn dùng Demo.
+
+1. Tạo thư mục `specsoft-loop-data` cạnh `public_html` ngoài cùng của tên miền, tức là ngoài vùng web truy cập được.
+2. Chép `.env.example` vào đó thành `.env`, rồi điền `GEMINI_API_KEY` và `ACCESS_CODE`.
+
+- `.env` thật không đưa vào Git và không đặt trong thư mục mã nguồn.
+- Máy chủ chỉ nhận các nhiệm vụ của SPECSOFT LOOP, cố định một mô hình, giới hạn độ dài và tổng số lượt mỗi ngày (`DAILY_LIMIT`).
+- Đổi `ACCESS_CODE` là mã cũ hết hiệu lực ngay.
+- Kiểm thử phần máy chủ: `npm run test:server` (cần PHP >= 8.1).

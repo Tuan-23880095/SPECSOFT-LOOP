@@ -81,6 +81,35 @@ test('AI hỏng thì dùng Demo và báo lý do, không để lộ key', async (
   }
 });
 
+test('Gemini dùng chung chỉ gửi mã truy cập tới máy chủ của web', async (t) => {
+  const calls = mockFetch(t, () => ({ ok: true, json: async () => ({ text: '{"actors":["Giáo viên"]}' }) }));
+  const shared = LLMProviderFactory.create({ type: 'server', apiKey: 'ma-truy-cap' });
+  assert.deepEqual(await shared.completeStructured('step_2_apply', { chosen: 'x' }), { actors: ['Giáo viên'] });
+  assert.equal(calls[0].url, './api/gemini.php');
+  assert.equal(calls[0].init.headers['X-Access-Code'], 'ma-truy-cap');
+  assert.match(JSON.parse(calls[0].init.body).prompt, /^Bạn là hệ thống SPECSOFT LOOP\. Nhiệm vụ: step_2_apply\.\n/);
+});
+
+test('Gemini dùng chung hỏng thì dùng Demo và nói đúng lý do', async (t) => {
+  const failure = (status, error) => () => ({ ok: false, status, json: async () => ({ error }) });
+  const cases = [
+    ['ma-truy-cap', failure(401, 'access_code'), /mã truy cập không đúng/],
+    ['ma-truy-cap', failure(429, 'daily_limit'), /hết lượt dùng chung/],
+    ['ma-truy-cap', failure(502, 'gemini_rejected'), /không chấp nhận API key trên máy chủ/],
+    ['ma-truy-cap', () => ({ ok: false, status: 500, json: async () => { throw new SyntaxError(); } }), /báo lỗi 500/],
+    ['mã có dấu', failure(500), /mã truy cập không đúng/],
+    ['', failure(500), /chưa nhập mã truy cập/],
+  ];
+  for (const [apiKey, respond, expected] of cases) {
+    const reasons = [];
+    mockFetch(t, respond);
+    const shared = LLMProviderFactory.create({ type: 'server', apiKey, onFallback: (r) => reasons.push(r) });
+    assert.deepEqual((await shared.completeStructured('step_2_apply', { chosen: 'Admin, Khách' })).actors, ['Admin', 'Khách']);
+    assert.match(reasons.join(), expected);
+    t.mock.restoreAll();
+  }
+});
+
 test('Chưa có key thì không gọi mạng', async (t) => {
   const calls = mockFetch(t, () => geminiReply({}));
   for (const type of ['gemini', 'openai']) {

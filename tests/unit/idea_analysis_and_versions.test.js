@@ -109,3 +109,11 @@ test('Bước 2 đến 6 của Demo Mode có đủ đối sánh cho phương án
     }
   }
 });
+
+test('Vấn đề trùng mã hoặc thiếu mã vẫn được xử lý riêng từng cái', () => {
+  const session = new SpecSession({ id: 's', rawIdea: 'x' });
+  session.setJudgeIssues([{ id: 'REQ-02' }, { id: 'REQ-02' }, {}, {}]);
+  assert.deepEqual(session.judgeIssues.map((i) => i.id), ['REQ-02', 'REQ-02-2', 'AI', 'AI-2']);
+  session.resolveIssue('REQ-02-2');
+  assert.deepEqual(session.judgeIssues.map((i) => i.status), ['OPEN', 'RESOLVED', 'OPEN', 'OPEN']);
+});

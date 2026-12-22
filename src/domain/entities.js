@@ -211,6 +211,15 @@ export class SpecSession {
 
   setJudgeIssues(issues) {
     this.judgeIssues = issues.map((i) => (i instanceof JudgeIssue ? i : new JudgeIssue(i)));
+    // AI tự đặt mã nên có thể trùng hoặc thiếu; mã phải là duy nhất thì mới xử lý đúng vấn đề được chọn.
+    const used = new Set();
+    for (const issue of this.judgeIssues) {
+      const base = issue.id || 'AI';
+      let id = base;
+      for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
+      used.add(id);
+      issue.id = id;
+    }
     this.judgeRounds += 1;
     this.updatedAt = new Date().toISOString();
   }

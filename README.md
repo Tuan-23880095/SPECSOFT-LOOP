@@ -7,6 +7,8 @@ Xem chi tiết tại [docs/THIET_KE_KIEN_TRUC_SPECSOFT_LOOP.md](./docs/THIET_KE_
 - **SOLID:** `IStepHandler`, `IAIJudge`, `ILLMProvider`, `ISpecRepository`, `ISpecExporter` với Dependency Injection vào `SpecLoopOrchestrator`.
 - **Design Patterns:** Strategy (5 AI Judges, LLM Providers & 4 cách chọn câu hỏi tư vấn), State (8 bước), Repository, Factory/Registry, Observer (`EventBus`).
 - **Dự đoán mong muốn khách:** đọc lời khách, cập nhật xác suất theo Bayes, chọn câu hỏi kế tiếp và đề xuất phương án phù hợp (mục 8 tài liệu thiết kế).
+- **Đặc tả sinh ra gồm:** quy tắc nghiệp vụ có ngoại lệ và cách xử lý khi vi phạm, luồng ngoại lệ của Use Case, kiến trúc theo thành phần, đánh giá rủi ro, test case và bảng đối chiếu yêu cầu với test case.
+- **Rủi ro, test case và kết quả kiểm thử của chính đồ án:** mục 10 và 11 tài liệu thiết kế.
 
 ## 2. Chạy kiểm thử tự động
 Yêu cầu Node.js >= 20:

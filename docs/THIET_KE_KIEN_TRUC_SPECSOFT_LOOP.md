@@ -11,15 +11,15 @@ Thay vì chọn Microservices gây phức tạp vận hành không cần thiết
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│ 1. Presentation Layer (Web UI + REST/SSE API Controllers)   │
+│ 1. Presentation Layer (AppController, views, dom.js)        │
 ├─────────────────────────────────────────────────────────────┤
 │ 2. Application Layer (Use Cases / SpecLoopOrchestrator)     │
 ├─────────────────────────────────────────────────────────────┤
 │ 3. Domain Layer (Entities, Value Objects, Interfaces:       │
 │    IAIJudge, IStepHandler, ILLMProvider, ISpecRepository)   │
 ├─────────────────────────────────────────────────────────────┤
-│ 4. Infrastructure Layer (SQLite/PostgreSQL Repo,            │
-│    OpenAI/Gemini/Ollama/Mock LLM Adapters, Markdown Export) │
+│ 4. Infrastructure Layer (LocalStorage/InMemory Repo, SVG,   │
+│    Demo/Gemini/Ollama/OpenAI Adapters, Markdown Export)     │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -59,8 +59,63 @@ Bước 1 có thêm `IdeaAnalyzer` (tầng Application): hệ thống nói lại
 `ArchivedSpecRepository` (Decorator Pattern) bọc `ISpecRepository` của trình duyệt: lưu như cũ rồi gửi thêm một bản tới `api/projects.php`. `ProjectStore` giữ bảng `projects` trong SQLite, gồm cột thường để liệt kê và cột `session_json` để mở lại toàn bộ (SQL + JSON Document, mục 3). `ProjectArchive` cho phép mọi người gửi lên nhưng chỉ đọc được khi có `OWNER_CODE`.
 
 ### 1.2. Lý do lựa chọn (phù hợp ngữ cảnh)
-- **Phù hợp quy mô & đội ngũ**: Triển khai đơn giản trên 1 tiến trình web, dễ debug và demo vấn đáp, nhưng vẫn tách biệt rõ module (`clarification`, `spec_builder`, `ai_judges`, `export`).
-- **Tính tiến hóa cao**: Có thể thay thế LLM (từ Mock → Ollama local `qwen3.6:27b` → Gemini/OpenAI API) hoặc thay CSDL (SQLite → PostgreSQL) mà **không sửa một dòng code nào ở tầng Domain/Application**.
+- **Phù hợp quy mô & đội ngũ**: Trang web là các file tĩnh, phần máy chủ chỉ có vài file PHP, dễ debug và demo vấn đáp, nhưng vẫn tách biệt rõ module (`steps`, `judges`, `needs`, `illustrations`, `infrastructure`).
+- **Tính tiến hóa cao**: Có thể thay thế LLM (Demo, Ollama trên máy, Gemini hoặc OpenAI) hoặc thay nơi lưu (trình duyệt, máy chủ) mà **không sửa một dòng code nào ở tầng Domain/Application**.
+
+### 1.3. Thành phần cụ thể và phụ thuộc
+
+| Thành phần | Trách nhiệm | Phụ thuộc vào | Không được làm |
+| :--- | :--- | :--- | :--- |
+| `domain/entities.js`, `contracts.js` | Phiên, bản đặc tả, quy tắc, Use Case, rủi ro, test case và các giao diện | Không gì cả | Gọi mạng, đọc trình duyệt |
+| `domain/verification.js` | Tính điểm rủi ro, ma trận truy vết, tìm phụ thuộc vòng, tìm quy tắc không có người duyệt | `entities.js` | Hỏi AI |
+| `application/SpecLoopOrchestrator` | Điều phối 8 bước, chạy Judge, lưu phiên | Giao diện ở Domain | Biết đang dùng AI hay nơi lưu nào |
+| `application/steps`, `judges` | Mỗi bước một lớp, mỗi Judge một lớp | Domain | Tự chọn nơi lưu hoặc nhà cung cấp AI |
+| `infrastructure/LLMProviders` | Đổi câu trả lời của từng AI về một khuôn, kiểm khuôn, hỏi lại một lần, thay bằng Demo khi hỏng | Domain, tri thức Demo | Ghi vào bản đặc tả |
+| `infrastructure/DemoBlueprints`, `DemoSpec` | Khuôn nghiệp vụ dựng sẵn cho 18 loại chức năng và cách ghép thành đặc tả | Domain | Gọi mạng |
+| `presentation/` | Hiển thị và nhận thao tác | Application | Chứa quy tắc nghiệp vụ |
+| `api/*.php` | Giữ key, giới hạn lượt, lưu SQLite | File `.env` ngoài thư mục web | Trả key hoặc lỗi gốc của Google về trình duyệt |
+
+```mermaid
+flowchart TD
+    UI["presentation: AppController, views"] --> ORC["application: SpecLoopOrchestrator"]
+    UI --> CR["Điểm lắp ghép: AppController tạo các đối tượng thật"]
+    CR --> INF["infrastructure: LLMProviders, Repositories, MarkdownExporter"]
+    ORC --> STEP["application: 8 StepHandler"]
+    ORC --> JUDGE["application: 5 AI Judge"]
+    STEP --> DOM["domain: entities, contracts, verification"]
+    JUDGE --> DOM
+    INF --> DOM
+    INF -. "HTTPS + mã truy cập" .-> PHP["api: GeminiGateway, ProjectArchive"]
+    PHP --> DB[("SQLite, .env")]
+    PHP --> GG["Google Gemini"]
+```
+
+### 1.4. Đường đi của bước 6, bước có nhiều việc nhất
+1. Người dùng chọn mức chi tiết. `Step6BuildSpecification` gửi bản đặc tả hiện có cho AI (`step_6_apply`) để lấy Use Case, API, màn hình, yêu cầu phi chức năng.
+2. Mã Use Case do ứng dụng đánh lại; quy tắc nào AI dẫn tới mà không có thật thì bỏ.
+3. Hai câu hỏi `plan_risks` và `plan_tests` được gửi cùng lúc, vì cả hai chỉ cần kết quả của bước 1.
+4. Ứng dụng tự tính điểm rủi ro, xếp rủi ro nặng lên trước, bỏ dẫn chiếu sai. Yêu cầu nào chưa có test case thì được thêm một khung, có ghi rõ là khung tự thêm.
+5. Phiên và ảnh chụp phiên bản được lưu, giao diện vẽ lại.
+6. AI trả sai khuôn thì hỏi lại một lần. Vẫn hỏng thì riêng phần đó dùng Demo và người dùng được báo lý do.
+
+### 1.5. Yêu cầu chất lượng và cách kiến trúc đáp ứng
+
+| Yêu cầu đo được | Cách đáp ứng | Cái giá phải trả |
+| :--- | :--- | :--- |
+| AI hỏng thì vẫn đi hết 8 bước | Demo thay thế trong `RemoteLLMProvider` | Bản đặc tả có thể gồm phần AI viết và phần Demo viết |
+| Đổi nhà cung cấp AI không sửa Domain và Application | Giao diện `ILLMProvider` một phương thức | Mọi AI phải theo cùng một khuôn JSON |
+| Key không rời máy chủ | `GeminiGateway` đứng giữa, chỉ nhận nhiệm vụ trong danh sách | Thêm nhiệm vụ mới phải sửa cả JavaScript và PHP |
+| Mở lại được dự án lưu từ bản cũ | Trường mới trong `SpecDocument` luôn có giá trị rỗng mặc định | Dự án cũ thiếu phần mới cho tới khi làm lại |
+| Mỗi yêu cầu có ít nhất một test case | `coverGaps` chạy bằng mã sau khi AI trả lời | Khung tự thêm cần người điền dữ liệu |
+
+### 1.6. Phương án đã cân nhắc nhưng không chọn
+
+| Phương án | Lý do không chọn |
+| :--- | :--- |
+| Microservices | Một nhóm nhỏ, một máy chủ chia sẻ, chưa có phần nào cần mở rộng riêng |
+| React hoặc framework khác | Cần bước đóng gói; giao diện chỉ có 5 trang, ES6 Modules thuần đủ dùng và deploy thẳng từ Git |
+| Để AI tự tính điểm rủi ro và độ phủ test | Kết quả thay đổi mỗi lần hỏi và không kiểm thử được |
+| Gọi Gemini thẳng từ trình duyệt bằng key chung | Ai mở công cụ nhà phát triển cũng lấy được key |
 
 ---
 
@@ -115,9 +170,33 @@ classDiagram
         +List~String~ features
         +List~BusinessRule~ businessRules
         +String architectureChoice
+        +ArchitectureDesign architecture
         +List~UseCaseSpec~ useCases
-        +String dataModelSummary
-        +toMarkdown() String
+        +List~Risk~ risks
+        +List~TestCase~ testCases
+    }
+
+    class ArchitectureDesign {
+        +components
+        +entities
+        +dataFlow
+        +deployment
+        +alternatives
+    }
+
+    class Risk {
+        +int probability
+        +int impact
+        +List~String~ refs
+        +score() int
+        +level() RiskLevel
+    }
+
+    class TestCase {
+        +String type
+        +List~String~ refs
+        +List~String~ steps
+        +String expected
     }
 
     class IStepHandler {
@@ -162,6 +241,9 @@ classDiagram
     }
 
     SpecSession *-- SpecDocument
+    SpecDocument *-- ArchitectureDesign
+    SpecDocument *-- Risk
+    SpecDocument *-- TestCase
     IAIJudge <|.. RequirementJudge
     IAIJudge <|.. ArchitectureJudge
     IAIJudge <|.. SecurityJudge
@@ -210,16 +292,23 @@ sequenceDiagram
 
 ## 3. Thiết kế Lưu trữ Dữ liệu (SQL + JSON Document)
 
-Vận dụng nguyên tắc **chọn giải pháp lưu trữ phù hợp ngữ cảnh** (kết hợp **SQL** và **Document/JSON**):
-- **Dữ liệu có cấu trúc cố định (SQL — SQLite/PostgreSQL)**:
-  - Bảng `spec_sessions(id, raw_idea, current_step, status, created_at, updated_at)`
-  - Bảng `decisions(id, session_id, step_number, question, selected_option, custom_text, created_at)`
-  - Bảng `judge_issues(id, session_id, judge_name, severity, description, suggestion, status)`
-  - Bảng `spec_versions(session_id, number, label, document_json, decision_count, created_at)`: ảnh chụp bản đặc tả sau mỗi lần thay đổi, phục vụ trang Lịch sử phiên bản
-  - *Ưu điểm*: Truy vấn lịch sử, lọc theo trạng thái `status`, đảm bảo toàn vẹn khóa ngoại `session_id`.
-- **Dữ liệu bán cấu trúc thay đổi linh hoạt (JSON Document)**:
-  - Cột `spec_document_json` lưu toàn bộ cấu trúc lồng nhau của `SpecDocument` (actors, features, business rules, use cases, APIs, data model).
-  - *Ưu điểm*: Mỗi loại phần mềm (quản lý học sinh, thương mại điện tử, đặt lịch phòng khám...) có cấu trúc đặc tả chi tiết khác nhau, lưu dạng JSON tránh phải sửa schema SQL liên tục.
+Có hai nơi lưu, mỗi nơi phục vụ một người dùng khác nhau:
+
+| Nơi lưu | Ai dùng | Nội dung | Lớp phụ trách |
+| :--- | :--- | :--- | :--- |
+| `localStorage` của trình duyệt | Người làm đặc tả | Phiên, quyết định, vấn đề của Judge, ảnh chụp phiên bản | `LocalStorageSpecRepository` |
+| SQLite trên máy chủ | Chủ trang | Bản sao của mọi dự án để xem lịch sử | `ProjectStore`, gọi qua `ProjectArchive` |
+
+SQLite có một bảng, kết hợp **SQL** và **JSON Document**:
+
+| Cột | Kiểu | Dùng để |
+| :--- | :--- | :--- |
+| `id` | TEXT, khóa chính | Lưu lại cùng dự án thì ghi đè, không tạo dòng mới |
+| `title`, `raw_idea`, `current_step`, `status` | TEXT, INTEGER | Liệt kê mà không phải đọc toàn bộ nội dung |
+| `created_at`, `updated_at` | TEXT, có chỉ mục trên `updated_at` | Sắp xếp, đếm số dự án mới trong ngày |
+| `session_json` | TEXT | Toàn bộ phiên, gồm bản đặc tả |
+
+**Vì sao không tách thành nhiều bảng:** bản đặc tả luôn được đọc và ghi nguyên khối, và cấu trúc của nó còn thay đổi (lần này thêm kiến trúc, rủi ro, test case mà không phải sửa bảng). Cái giá phải trả là không truy vấn được bằng SQL vào bên trong một quy tắc hay một test case.
 
 ---
 
@@ -229,7 +318,7 @@ Vận dụng nguyên tắc **chọn giải pháp lưu trữ phù hợp ngữ c�
 | :--- | :--- | :--- |
 | **S — Single Responsibility** | Tách riêng `SpecLoopOrchestrator` (điều phối luồng), từng `StepHandler` (xử lý 1 bước trong 8 bước), từng `AIJudge` (đánh giá 1 khía cạnh), và `MarkdownExporter` (xuất file). | Sửa prompt của *Security Judge* không ảnh hưởng đến *Requirement Judge* hay logic lưu DB. |
 | **O — Open/Closed** | Định nghĩa interface `IAIJudge` và `IStepHandler`. `SpecLoopOrchestrator` duyệt qua danh sách `List<IAIJudge>`. | Muốn thêm *Performance Judge* (Judge thứ 6) chỉ cần tạo class mới implement `IAIJudge` và đăng ký vào danh sách, **không sửa code Orchestrator**. |
-| **L — Liskov Substitution** | Mọi implementation của `ILLMProvider` (`GeminiProvider`, `OllamaProvider`, `MockProvider`) và `IAIJudge` đều tuân thủ đúng contract đầu vào/ra (structured JSON). | Có thể thay `OllamaProvider` (local) bằng `GeminiProvider` (cloud) hoặc `MockProvider` (khi chạy unit test) mà hệ thống vẫn chạy đúng. |
+| **L — Liskov Substitution** | Mọi implementation của `ILLMProvider` (`GeminiLLMProvider`, `ServerGeminiProvider`, `OpenAICompatibleProvider`, `DemoRuleBasedProvider`) và `IAIJudge` đều tuân thủ đúng contract đầu vào/ra (structured JSON). | Có thể thay Gemini bằng Ollama trên máy hoặc Demo (khi chạy unit test) mà hệ thống vẫn chạy đúng. |
 | **I — Interface Segregation** | Tách nhỏ các interface theo vai trò: `ISpecRepository` (lưu/đọc phiên), `ILLMProvider` (gọi AI), `ISpecExporter` (xuất Markdown/HTML), thay vì 1 interface khổng lồ. | `AIJudge` chỉ phụ thuộc `ILLMProvider`, không phải biết về DB hay Exporter. |
 | **D — Dependency Inversion** | Tầng Application (`SpecLoopOrchestrator`) chỉ phụ thuộc vào abstraction (`ISpecRepository`, `ILLMProvider`, `IAIJudge`), nhận qua **Dependency Injection**. | Dễ dàng mock toàn bộ tầng Infrastructure khi kiểm thử tự động. |
 
@@ -255,13 +344,13 @@ Vận dụng nguyên tắc **chọn giải pháp lưu trữ phù hợp ngữ c�
 
 1. **Unit Test**:
    - Kiểm tra từng `StepHandler` (chọn `A/B/C` hoặc nhập `D. Phương án khác` đều cập nhật đúng `SpecDocument`).
-   - Kiểm tra từng `AIJudge` với `MockLLMProvider` để xác minh phát hiện đúng các lỗi thiếu/mâu thuẫn/bảo mật.
-   - Kiểm tra `SpecDocument.toMarkdown()` xuất đúng định dạng.
+   - Kiểm tra từng `AIJudge` với `DemoRuleBasedProvider` để xác minh phát hiện đúng các lỗi thiếu/mâu thuẫn/bảo mật.
+   - Kiểm tra `MarkdownExporter` xuất đúng định dạng.
 2. **Integration Test**:
    - Kiểm thử trọn vẹn vòng lặp 8 bước → chạy 5 AI Judge → phát hiện lỗi → sửa lỗi → chạy lại Judge → xuất bản đặc tả.
 3. **Server Test** (`npm run test:server`): kiểm tra `GeminiGateway` với hàm gửi giả: mã truy cập, giới hạn lượt, từ chối yêu cầu lạ, không lộ key.
 4. **Contract / Smoke Test**:
-   - Kiểm thử kết nối thực tế với `ILLMProvider` (Ollama/API) và fallback khi LLM trả JSON lỗi.
+   - Chạy trọn quy trình với Gemini thật (kết quả ở mục 11) và kiểm việc thay bằng Demo khi AI trả JSON lỗi. Chưa thử với Ollama và OpenAI thật.
 
 ---
 
@@ -271,10 +360,10 @@ Vận dụng nguyên tắc **chọn giải pháp lưu trữ phù hợp ngữ c�
 
 | Repository tham khảo | Cơ chế / Ý tưởng nổi bật | Kế thừa vào thiết kế SPECSOFT LOOP |
 | :--- | :--- | :--- |
-| **`github/spec-kit`** (~156.4k ⭐) | Tách biệt `templates/`, `workflows/`, và phân lớp kiểm thử `unit / contract / integration`. | Chuẩn hóa đầu ra `SpecDocument.toMarkdown()` theo template cố định; tổ chức bộ test 3 lớp (`unit`, `contract`, `integration`). |
-| **`gokulrajaram/ProductSpec`** (325 ⭐) | Gắn mã định danh cho từng hạng mục (`AC-`, `SM-`) và lưu **Decision Trace**; tách phần máy đọc (structured) khỏi phần người đọc. | Gắn ID (`UC-01`, `BR-01`, `AC-01`) trong `SpecDocument` (JSON) và lưu bảng `decisions` để truy vết chính xác nguồn gốc từng quy tắc. |
+| **`github/spec-kit`** (~156.4k ⭐) | Tách biệt `templates/`, `workflows/`, và phân lớp kiểm thử `unit / contract / integration`. | Chuẩn hóa đầu ra của `MarkdownExporter` theo template cố định; tổ chức bộ test theo lớp (`unit`, `integration`, `evals`, `server`). |
+| **`gokulrajaram/ProductSpec`** (325 ⭐) | Gắn mã định danh cho từng hạng mục (`AC-`, `SM-`) và lưu **Decision Trace**; tách phần máy đọc (structured) khỏi phần người đọc. | Gắn ID (`UC-01`, `BR-01`, `AC-01`) trong `SpecDocument` (JSON) và lưu danh sách `decisions` trong phiên để truy vết chính xác nguồn gốc từng quy tắc. |
 | **`nurettincoban/ai-prd-workflow`** (321 ⭐) | Quy trình từng bước nối tiếp nhau và kỹ thuật **planted problems (`evals/`)** cài sẵn lỗi để kiểm chứng AI kiểm tra chéo. | Thiết kế quy trình 8 bước (`IStepHandler`) và xây dựng kịch bản kiểm thử **planted problems** để chứng minh 5 AI Judge phát hiện được lỗi thiếu/mâu thuẫn/bảo mật. |
-| **`OpenSQZ/GTPlanner`** (317 ⭐) | Triết lý **Determinism & Composability** (Context Engineering) kết hợp Web UI cho người dùng nhập ý tưởng tự nhiên. | Tách lõi xử lý Python (`Application/Domain`) độc lập với Web UI, ép kiểu đầu ra LLM về Structured JSON để loại bỏ sự mơ hồ. |
+| **`OpenSQZ/GTPlanner`** (317 ⭐) | Triết lý **Determinism & Composability** (Context Engineering) kết hợp Web UI cho người dùng nhập ý tưởng tự nhiên. | Tách lõi xử lý (`Application/Domain`) độc lập với Web UI, ép kiểu đầu ra LLM về Structured JSON để loại bỏ sự mơ hồ. |
 | **`pche-broken-artist/forge-of-thought`** (17 ⭐) | Triết lý **"It proposes; you decide"** và các **critic lenses** phản biện độc lập không đọc lịch sử chat trước đó. | Giao diện hỏi–đáp trắc nghiệm (`A/B/C/D. Phương án khác`) để người dùng chốt quyết định; 5 **AI Judge** chỉ nhận `SpecDocument` hiện tại để phản biện khách quan. |
 
 
@@ -330,3 +419,66 @@ Cách đánh giá học từ [ReqElicitGym](https://arxiv.org/abs/2602.18306): k
 - Information Gain đứng một mình thua bộ câu cố định khi chỉ có 2 câu, vì nó hay hỏi lại điều đã đoán gần đúng. Do đó độ phủ được xếp trước Information Gain.
 
 **Giới hạn:** nhóm tự soạn 12 khách này, và thứ tự chiến lược cũng được chọn trên chính 12 khách đó, nên số liệu chỉ để so sánh các cách với nhau, không phải độ chính xác với khách thật. Muốn kết luận chắc hơn cần thử với người thật hoặc lời khách do người khác viết.
+
+---
+
+## 9. Quy tắc nghiệp vụ của chính SPECSOFT LOOP
+
+| Mã | Quy tắc | Khi vi phạm | Nơi thi hành |
+| :--- | :--- | :--- | :--- |
+| QT-01 | Ý tưởng không được để trống | Không mở phiên, báo lỗi | `SpecLoopOrchestrator.startSession` |
+| QT-02 | Phân tích lại khi chưa trả lời câu nào thì dùng lại phiên cũ; đã qua bước 1 thì mở phiên mới | Không tạo dự án trùng | `startSession` |
+| QT-03 | Điều khách xác nhận luôn thắng điều hệ thống dự đoán | Dự đoán bị ghi đè | `NeedProfile` |
+| QT-04 | Câu trả lời của AI phải đúng khuôn mới được đưa vào đặc tả | Hỏi lại một lần, rồi dùng Demo và báo lý do | `hasExpectedShape` |
+| QT-05 | Mã BR, UC, RR, TC do ứng dụng đánh, không lấy từ AI | Dẫn chiếu không có thật bị bỏ | `StepHandlers`, `verification.js` |
+| QT-06 | Điểm rủi ro = khả năng × ảnh hưởng, mỗi yếu tố từ 1 đến 3; từ 6 là Cao, từ 3 là Trung bình | Giá trị lạ được đưa về 2 | `Risk` |
+| QT-07 | Mỗi quy tắc và mỗi Use Case có ít nhất một test case | Tự thêm khung test có đánh dấu | `coverGaps` |
+| QT-08 | Vai trò duyệt trong quy tắc phải có trong danh sách tác nhân | Judge báo REQ-06, mức Cao | `rulesWithoutApprover` |
+| QT-09 | Các thành phần không phụ thuộc vòng tròn | Judge báo ARCH-04, mức Cao | `dependencyProblems` |
+| QT-10 | Gemini dùng chung cần mã truy cập và có giới hạn lượt mỗi ngày | Trả lỗi 401 hoặc 429, chuyển sang Demo | `GeminiGateway` |
+| QT-11 | Chỉ mã chủ trang đọc được lịch sử dùng ứng dụng | Trả lỗi 401 | `ProjectArchive` |
+
+---
+
+## 10. Đánh giá rủi ro của đồ án
+
+Cách chấm như QT-06.
+
+| Mã | Rủi ro | Khả năng | Ảnh hưởng | Điểm | Mức | Đã làm để giảm | Khi đã xảy ra |
+| :--- | :--- | :---: | :---: | :---: | :--- | :--- | :--- |
+| R-01 | AI viết yêu cầu nghe hợp lý nhưng sai nghiệp vụ | 3 | 3 | 9 | Cao | Khách chốt từng bước, 5 Judge phản biện, các phép kiểm bằng mã không qua AI | Sửa ở bước 7, chạy lại Judge, xem lại phiên bản trước |
+| R-02 | AI trả dữ liệu hỏng hoặc trả lời quá lâu | 3 | 2 | 6 | Cao | Kiểm khuôn, hỏi lại một lần, có Demo thay thế | Người dùng thấy lý do và vẫn đi tiếp được |
+| R-03 | Người dùng nhập thông tin mật vào ý tưởng | 2 | 3 | 6 | Cao | Có dòng nhắc cạnh ô nhập; chỉ chủ trang đọc được lịch sử | Xóa dòng đó trong SQLite; hiện chưa có nút xóa trên giao diện |
+| R-04 | Lộ API key | 1 | 3 | 3 | Trung bình | Key ở ngoài thư mục web, không vào Git, lỗi trả về không kèm key | Thu hồi key ở Google AI Studio và thay trong `.env` |
+| R-05 | Hết lượt gọi Gemini ngay lúc demo | 2 | 2 | 4 | Trung bình | Giới hạn lượt mỗi ngày, khách không có mã dùng Demo | Chuyển nguồn AI sang Demo hoặc key riêng |
+| R-06 | Trình duyệt giữ mã cũ sau khi cập nhật | 2 | 2 | 4 | Trung bình | Đổi số phiên bản trong địa chỉ file, `.htaccess` bắt hỏi lại máy chủ | Tải lại trang bỏ qua bộ nhớ đệm |
+| R-07 | Bộ nhớ trình duyệt đầy vì nhiều dự án | 1 | 2 | 2 | Thấp | Mỗi dự án được gửi thêm một bản lên máy chủ | Chủ trang mở lại bản trên máy chủ |
+| R-08 | Khuôn Demo không hợp lĩnh vực lạ | 3 | 1 | 3 | Trung bình | Có khuôn chung cho chức năng lạ, giao diện ghi rõ đang dùng Demo | Đổi sang AI thật |
+
+---
+
+## 11. Test case và kết quả
+
+Chạy lại: `npm test` và `npm run test:server`. Kết quả ngày 2026-12-23: 83/83 bài JavaScript đạt, hai bộ kiểm phía máy chủ đạt tất cả.
+
+| Mã | Tình huống | Dữ liệu | Kết quả mong đợi | Kiểm | Nơi chạy | Kết quả |
+| :--- | :--- | :--- | :--- | :--- | :--- | :---: |
+| T-01 | Đi hết 8 bước | Quản lý học sinh cấp 3, bước 4 chọn B | Xuất bản được, không còn vấn đề mở | Cả quy trình | `full_loop` | Đạt |
+| T-02 | Mọi tổ hợp lựa chọn bước 2 đến 5 | 5 lĩnh vực × 81 tổ hợp = 405 lần | Không thiếu Use Case, không dẫn chiếu sai, mọi yêu cầu có test | QT-05, QT-07 | `spec_depth` | Đạt |
+| T-03 | Người duyệt không tồn tại | Chỉ có Giáo viên và Học sinh, nhưng cần ban giám hiệu duyệt | Judge báo REQ-06 mức Cao | QT-08 | `verification`, `spec_depth` | Đạt |
+| T-04 | Phụ thuộc vòng tròn | Web cần Kho, Kho cần Web | Judge báo ARCH-04 mức Cao | QT-09 | `spec_depth` | Đạt |
+| T-05 | Ngưỡng mức rủi ro | 1×2, 1×3, 2×2, 2×3, 3×3 | Thấp, Trung bình, Trung bình, Cao, Cao | QT-06 | `verification` | Đạt |
+| T-06 | AI đưa điểm rủi ro vô lý | Khả năng 9, ảnh hưởng "rất cao" | Đưa về 2 × 2 = 4 | QT-06 | `verification` | Đạt |
+| T-07 | AI bỏ sót test | Có 1 quy tắc, 1 Use Case, AI chỉ viết test cho quy tắc | Thêm đúng một khung cho Use Case, chạy lại không thêm nữa | QT-07 | `verification` | Đạt |
+| T-08 | AI trả JSON hỏng một lần, rồi hai lần | Ký tự lạ trong JSON | Lần đầu hỏi lại và dùng kết quả tốt; hỏng hai lần thì dùng Demo | QT-04 | `ai_settings` | Đạt |
+| T-09 | AI bịa trích dẫn | Câu không có trong lời khách | Bị loại | QT-04 | `need_prediction` | Đạt |
+| T-10 | Phân tích lại ý tưởng | Trước và sau khi qua bước 1 | Dùng lại phiên, rồi mở phiên mới | QT-02 | `idea_analysis_and_versions` | Đạt |
+| T-11 | Khách xác nhận ngược với dự đoán | Bằng chứng cũ rất mạnh | Lời xác nhận thắng | QT-03 | `need_prediction` | Đạt |
+| T-12 | Sai mã truy cập, hết lượt trong ngày | Mã sai; lượt thứ ba khi giới hạn là 2 | Lỗi 401, lỗi 429, không gọi Google | QT-10 | `gemini_gateway` | Đạt |
+| T-13 | Google báo lỗi có chứa key | Lỗi 400, 403, 429, 500 | Trình duyệt chỉ nhận mã lỗi chung | R-04 | `gemini_gateway` | Đạt |
+| T-14 | Đọc lịch sử bằng mã truy cập thường | `ACCESS_CODE` thay cho `OWNER_CODE` | Lỗi 401 | QT-11 | `project_archive` | Đạt |
+| T-15 | Chèn thẻ HTML vào phạm vi | `<script>x</script>` | Hiện thành chữ, không chạy | Bảo mật | `illustrations` | Đạt |
+| T-16 | Mở dự án lưu từ bản cũ | Không có rủi ro, test case | Mở và xuất được, ghi "Chưa xác định" | Tương thích | `verification` | Đạt |
+| T-17 | Lỗi cài sẵn cho 5 Judge | 15 lỗi, mỗi lỗi một đặc tả | Judge bắt đúng lỗi; 10 lỗi mới còn được thử với đặc tả đúng để chắc là không báo nhầm | Cả 5 Judge | `planted_problems`, `spec_depth` | Đạt |
+
+__GEMINI__

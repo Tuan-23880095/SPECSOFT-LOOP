@@ -1,5 +1,6 @@
 import { percent } from '../../application/needs/language.js';
-import { UserAnswer } from '../../domain/entities.js';
+import { RiskLevel, UserAnswer } from '../../domain/entities.js';
+import { traceMatrix } from '../../domain/verification.js';
 import { card, el, icon, toast } from '../dom.js';
 import { CONFIDENCE_LABELS, STEP_GUIDES } from '../stepGuides.js';
 import { buildConsult, buildNeeds } from './NeedPanel.js';
@@ -297,15 +298,18 @@ export class WorkspaceView {
   _readiness(session) {
     const doc = session.document;
     const open = session.judgeIssues.filter((i) => i.status === 'OPEN').length;
+    const untested = traceMatrix(doc).filter((r) => !r.tests.length).length;
     const counted = (n, unit) => (n ? `${n} ${unit}` : '');
     const rows = [
       ['Phạm vi', doc.scope],
       ['Tác nhân', counted(doc.actors.length, 'vai trò')],
       ['Chức năng', counted(doc.features.length, 'chức năng')],
       ['Quy tắc nghiệp vụ', counted(doc.businessRules.length, 'quy tắc')],
-      ['Kiến trúc', doc.architectureChoice],
+      ['Kiến trúc', doc.architectureChoice && `${doc.architectureChoice}, ${doc.architecture.components.length} thành phần, ${doc.architecture.entities.length} bảng dữ liệu`],
       ['Use Case', counted(doc.useCases.length, 'use case')],
       ['Yêu cầu phi chức năng', counted(doc.nonFunctionalRequirements.length, 'yêu cầu')],
+      ['Đánh giá rủi ro', doc.risks.length ? `${doc.risks.length} rủi ro, ${doc.risks.filter((r) => r.level === RiskLevel.HIGH).length} ở mức cao` : ''],
+      ['Test case', doc.testCases.length && !untested ? `${doc.testCases.length} test case, phủ đủ yêu cầu` : '', doc.testCases.length ? `Còn ${untested} yêu cầu chưa có test` : 'Còn thiếu'],
       ['5 AI Judge', session.judgeRounds && !open ? `Đã chạy ${session.judgeRounds} vòng, không còn vấn đề mở` : '', session.judgeRounds ? `Còn ${open} vấn đề mở` : 'Chưa chạy'],
     ];
     return card(

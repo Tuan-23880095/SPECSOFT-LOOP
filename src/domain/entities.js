@@ -11,23 +11,107 @@ export const SessionStatus = Object.freeze({
   FINALIZED: 'FINALIZED',
 });
 
+const text = (value) => (typeof value === 'string' ? value.trim() : '');
+
+/** LLM thật có lúc trả chuỗi ở chỗ cần danh sách, hoặc lẫn phần tử rỗng. */
+export const textList = (value) => (Array.isArray(value) ? value : [value]).map(text).filter(Boolean);
+
+/** Danh sách có thứ tự: bỏ số AI tự đánh ("1. Mở") vì nơi hiển thị đã đánh số; "1.000 đồng" giữ nguyên. */
+const orderedList = (value) => textList(value).map((item) => item.replace(/^(?:bước\s+)?\d+[.):]\s+/i, '')).filter(Boolean);
+const objectList = (value) => (Array.isArray(value) ? value : []).filter((x) => x && typeof x === 'object');
+
 export class BusinessRule {
-  constructor({ id, title, statement, sourceStep }) {
+  /**
+   * @param {object} p
+   * @param {string} [p.exception] Trường hợp được phép khác đi.
+   * @param {string} [p.violation] Hệ thống phản ứng thế nào khi quy tắc bị vi phạm.
+   * @param {string} [p.appliesTo] Chức năng chịu quy tắc này.
+   */
+  constructor({ id, title, statement, sourceStep, exception = '', violation = '', appliesTo = '' }) {
     this.id = id;
     this.title = title;
     this.statement = statement;
     this.sourceStep = sourceStep;
+    this.exception = text(exception);
+    this.violation = text(violation);
+    this.appliesTo = text(appliesTo);
   }
 }
 
 export class UseCaseSpec {
-  constructor({ id, name, actor, trigger, mainFlow, acceptanceCriteria = [] }) {
+  constructor({ id, name, actor, trigger, mainFlow, acceptanceCriteria = [], preconditions = [], exceptionFlows = [], postconditions = [], ruleIds = [] }) {
     this.id = id;
     this.name = name;
     this.actor = actor;
     this.trigger = trigger;
     this.mainFlow = mainFlow;
     this.acceptanceCriteria = acceptanceCriteria;
+    this.preconditions = textList(preconditions);
+    this.exceptionFlows = textList(exceptionFlows);
+    this.postconditions = textList(postconditions);
+    this.ruleIds = textList(ruleIds);
+  }
+}
+
+/** Phần kiến trúc đủ cụ thể để bắt tay vào làm: khối nào, dữ liệu nào, đi đường nào, đánh đổi gì. */
+export class ArchitectureDesign {
+  constructor({ components, entities, dataFlow, deployment, alternatives } = {}) {
+    this.components = objectList(components)
+      .map((c) => ({ name: text(c.name), responsibility: text(c.responsibility), dependsOn: textList(c.dependsOn) }))
+      .filter((c) => c.name);
+    this.entities = objectList(entities)
+      .map((e) => ({ name: text(e.name), fields: textList(e.fields), relations: textList(e.relations) }))
+      .filter((e) => e.name);
+    this.dataFlow = orderedList(dataFlow);
+    this.deployment = textList(deployment);
+    this.alternatives = objectList(alternatives)
+      .map((a) => ({ option: text(a.option), reason: text(a.reason) }))
+      .filter((a) => a.option);
+  }
+}
+
+export const RiskLevel = Object.freeze({ HIGH: 'HIGH', MEDIUM: 'MEDIUM', LOW: 'LOW' });
+
+/** Thang 1 đến 3; giá trị lạ được đưa về mức giữa để không làm lệch bảng rủi ro. */
+const toScale = (value) => ([1, 2, 3].includes(Number(value)) ? Number(value) : 2);
+
+export class Risk {
+  constructor({ id, title, category, probability, impact, mitigation, contingency, owner, refs }) {
+    this.id = id;
+    this.title = text(title);
+    this.category = text(category);
+    this.probability = toScale(probability);
+    this.impact = toScale(impact);
+    this.mitigation = text(mitigation);
+    this.contingency = text(contingency);
+    this.owner = text(owner);
+    this.refs = textList(refs);
+  }
+
+  /** Điểm và mức luôn do mã tính, không lấy từ AI. */
+  get score() {
+    return this.probability * this.impact;
+  }
+
+  get level() {
+    if (this.score >= 6) return RiskLevel.HIGH;
+    return this.score >= 3 ? RiskLevel.MEDIUM : RiskLevel.LOW;
+  }
+}
+
+export class TestCase {
+  /** @param {{ refs?: string[], derived?: boolean }} p `refs` là mã BR/UC được kiểm; `derived` là khung tự sinh để không sót yêu cầu. */
+  constructor({ id, title, type, priority, refs, precondition, data, steps, expected, derived = false }) {
+    this.id = id;
+    this.title = text(title);
+    this.type = text(type) || 'Chức năng';
+    this.priority = ['HIGH', 'MEDIUM', 'LOW'].includes(priority) ? priority : 'MEDIUM';
+    this.refs = textList(refs);
+    this.precondition = text(precondition);
+    this.data = text(data);
+    this.steps = orderedList(steps);
+    this.expected = text(expected);
+    this.derived = derived === true;
   }
 }
 
@@ -131,10 +215,14 @@ export class SpecDocument {
     this.architectureChoice = initial.architectureChoice || '';
     this.architectureRationale = initial.architectureRationale || '';
     this.dataStorageChoice = initial.dataStorageChoice || '';
+    this.architecture = new ArchitectureDesign(initial.architecture);
+    this.detailLevel = initial.detailLevel || '';
     this.useCases = (initial.useCases || []).map((u) => new UseCaseSpec(u));
     this.apiEndpoints = initial.apiEndpoints || [];
     this.uiScreens = initial.uiScreens || [];
     this.nonFunctionalRequirements = initial.nonFunctionalRequirements || [];
+    this.risks = (initial.risks || []).map((r) => new Risk(r));
+    this.testCases = (initial.testCases || []).map((t) => new TestCase(t));
   }
 
   addOrUpdateBusinessRule(rule) {

@@ -41,7 +41,7 @@ final class GeminiGateway
     public const MODEL = 'gemini-3.8-flash';
     public const MAX_BODY_BYTES = 200000;
     private const MIN_CODE_LENGTH = 10;
-    private const TASK = '/\ABạn là hệ thống SPECSOFT LOOP\. Nhiệm vụ: (?:analyze_idea|extract_signals|phrase_question|judge_evaluate|step_[1-8]_prompt|step_[1-7]_apply)\.\n/';
+    private const TASK = '/\ABạn là hệ thống SPECSOFT LOOP\. Nhiệm vụ: (?:analyze_idea|extract_signals|phrase_question|plan_risks|plan_tests|judge_evaluate|step_[1-8]_prompt|step_[1-7]_apply)\.\n/';
 
     /**
      * @param array<string, string> $env

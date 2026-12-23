@@ -9,22 +9,31 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/images/apple-touch-icon.png?v=20261222" />
   <meta name="theme-color" content="#0F6B55" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" />
-  <link rel="stylesheet" href="./styles.css?v=20261223a" />
+  <link rel="stylesheet" href="./styles.css?v=20261223b" />
   <!-- Bản trước cho trình duyệt giữ các file này 7 ngày, nên đổi địa chỉ để không lẫn mã cũ với mã mới.
        Từ nay .htaccess bắt trình duyệt hỏi lại máy chủ; có thể bỏ khối này sau 2026-12-30. -->
   <script type="importmap">
   {
     "imports": {
-      "./src/application/EventBus.js": "./src/application/EventBus.js?v=20261223a",
-      "./src/application/SpecLoopOrchestrator.js": "./src/application/SpecLoopOrchestrator.js?v=20261223a",
-      "./src/application/judges/AIJudges.js": "./src/application/judges/AIJudges.js?v=20261223a",
-      "./src/application/steps/StepHandlers.js": "./src/application/steps/StepHandlers.js?v=20261223a",
-      "./src/domain/contracts.js": "./src/domain/contracts.js?v=20261223a",
-      "./src/domain/entities.js": "./src/domain/entities.js?v=20261223a",
-      "./src/infrastructure/AiSettingsStore.js": "./src/infrastructure/AiSettingsStore.js?v=20261223a",
-      "./src/infrastructure/LLMProviders.js": "./src/infrastructure/LLMProviders.js?v=20261223a",
-      "./src/infrastructure/MarkdownExporter.js": "./src/infrastructure/MarkdownExporter.js?v=20261223a",
-      "./src/infrastructure/Repositories.js": "./src/infrastructure/Repositories.js?v=20261223a"
+      "./src/application/EventBus.js": "./src/application/EventBus.js?v=20261223b",
+      "./src/application/SpecLoopOrchestrator.js": "./src/application/SpecLoopOrchestrator.js?v=20261223b",
+      "./src/application/illustrations/Illustrators.js": "./src/application/illustrations/Illustrators.js?v=20261223b",
+      "./src/application/illustrations/vocabulary.js": "./src/application/illustrations/vocabulary.js?v=20261223b",
+      "./src/application/judges/AIJudges.js": "./src/application/judges/AIJudges.js?v=20261223b",
+      "./src/application/steps/StepHandlers.js": "./src/application/steps/StepHandlers.js?v=20261223b",
+      "./src/domain/contracts.js": "./src/domain/contracts.js?v=20261223b",
+      "./src/domain/entities.js": "./src/domain/entities.js?v=20261223b",
+      "./src/domain/verification.js": "./src/domain/verification.js?v=20261223b",
+      "./src/infrastructure/AiSettingsStore.js": "./src/infrastructure/AiSettingsStore.js?v=20261223b",
+      "./src/infrastructure/DemoBlueprints.js": "./src/infrastructure/DemoBlueprints.js?v=20261223b",
+      "./src/infrastructure/DemoKnowledge.js": "./src/infrastructure/DemoKnowledge.js?v=20261223b",
+      "./src/infrastructure/DemoSpec.js": "./src/infrastructure/DemoSpec.js?v=20261223b",
+      "./src/infrastructure/LLMProviders.js": "./src/infrastructure/LLMProviders.js?v=20261223b",
+      "./src/infrastructure/MarkdownExporter.js": "./src/infrastructure/MarkdownExporter.js?v=20261223b",
+      "./src/infrastructure/Repositories.js": "./src/infrastructure/Repositories.js?v=20261223b",
+      "./src/presentation/stepGuides.js": "./src/presentation/stepGuides.js?v=20261223b",
+      "./src/presentation/views/SpecView.js": "./src/presentation/views/SpecView.js?v=20261223b",
+      "./src/presentation/views/WorkspaceView.js": "./src/presentation/views/WorkspaceView.js?v=20261223b"
     }
   }
   </script>
@@ -157,6 +166,6 @@
 
   <dialog id="presentation" class="presentation" aria-label="Trình bày hình minh họa"></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./src/presentation/AppController.js?v=20261223a"></script>
+  <script type="module" src="./src/presentation/AppController.js?v=20261223b"></script>
 </body>
 </html>

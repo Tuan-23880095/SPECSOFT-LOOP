@@ -1,4 +1,5 @@
 import { SessionStatus, SpecSession } from '../domain/entities.js';
+import { coverGaps } from '../domain/verification.js';
 import { IdeaAnalyzer } from './IdeaAnalyzer.js';
 import { NeedAdvisor } from './needs/NeedAdvisor.js';
 
@@ -168,6 +169,7 @@ export class SpecLoopOrchestrator {
         statement: fixNote.trim(),
         sourceStep: 7,
       });
+      coverGaps(session.document);
       session.recordVersion(`Khắc phục vấn đề ${issueId} từ AI Judge`);
     }
     await this.repo.save(session);

@@ -22,6 +22,11 @@ const DOMAINS = [
     ],
   },
   {
+    features: (idea) => [
+      'Bán hàng tại quầy, Quản lý tồn kho, Khách hàng và công nợ, Báo cáo doanh thu',
+      /(?<!\p{L})nợ(?!\p{L})/iu.test(idea) ? 'Bán hàng tại quầy, Khách hàng và công nợ, Báo cáo doanh thu' : 'Bán hàng tại quầy, Quản lý tồn kho, Báo cáo doanh thu',
+      'Đặt hàng trực tuyến, Quản lý tồn kho, Thông báo',
+    ],
     pattern: words('bán hàng|cửa hàng|shop|đơn hàng|thương mại|kho'),
     topics: ['Bán hàng', 'Đơn hàng', 'Tồn kho'],
     goal: 'theo dõi trọn vòng đời đơn hàng, từ lúc đặt đến lúc giao, và giữ số tồn kho khớp thực tế',
@@ -32,6 +37,11 @@ const DOMAINS = [
     ],
   },
   {
+    features: () => [
+      'Đặt lịch hẹn, Lịch làm việc, Nhắc lịch, Báo cáo lịch hẹn',
+      'Lịch làm việc, Hồ sơ khách hàng, Báo cáo lịch hẹn',
+      'Đặt lịch hẹn, Nhắc lịch, Cổng người dùng tự phục vụ',
+    ],
     pattern: words('đặt lịch|đặt phòng|đặt chỗ|lịch hẹn|phòng khám|bệnh nhân|bệnh viện|khám bệnh'),
     topics: ['Đặt lịch', 'Lịch hẹn', 'Thông báo'],
     goal: 'cho người dùng tự chọn khung giờ còn trống và giúp bên cung cấp dịch vụ quản lý lịch không bị trùng',
@@ -42,6 +52,11 @@ const DOMAINS = [
     ],
   },
   {
+    features: () => [
+      'Nạp tài liệu nguồn, Trích xuất bằng AI, Kiểm chứng kết quả, Báo cáo kết quả',
+      'Nạp tài liệu nguồn, Nhập liệu & Tra cứu, Báo cáo kết quả',
+      'Trích xuất bằng AI, Kiểm chứng kết quả, Cổng người dùng tự phục vụ',
+    ],
     pattern: words('nghiên cứu|paper|bài báo|prompt|llm|trích xuất'),
     topics: ['Nghiên cứu AI', 'Trích xuất thông tin', 'Kiểm chứng nguồn'],
     goal: 'xử lý tài liệu nguồn bằng AI, đồng thời giữ được bằng chứng để người dùng kiểm tra lại từng kết quả',
@@ -54,6 +69,11 @@ const DOMAINS = [
 ];
 
 const GENERIC = {
+  features: () => [
+    'Quản lý danh mục chính, Quy trình xử lý nghiệp vụ, Báo cáo thống kê, Phân quyền',
+    'Đăng nhập/Phân quyền, Nhập liệu & Tra cứu, Xuất báo cáo',
+    'Cổng người dùng tự phục vụ, Bảng điều khiển quản trị, Thông báo',
+  ],
   topics: ['Phần mềm quản lý'],
   goal: 'đưa công việc này lên một hệ thống chung, có người dùng, dữ liệu và quy tắc xử lý rõ ràng',
   problems: [
@@ -63,13 +83,48 @@ const GENERIC = {
   ],
 };
 
-export function analyzeIdeaOffline(idea) {
-  const domain = DOMAINS.find((d) => d.pattern.test(idea.normalize('NFC')));
-  const { topics, goal, problems } = domain || GENERIC;
-  const wish = idea
+const domainOf = (idea) => DOMAINS.find((d) => d.pattern.test(idea.normalize('NFC')));
+
+/** Bỏ phần "tôi muốn xây dựng" để còn lại điều khách cần. */
+const wishOf = (idea) =>
+  idea
     .trim()
     .replace(/[.!?…]+$/, '')
     .replace(/^(tôi|em|mình|chúng tôi|nhóm em)\s+(đang\s+)?(muốn|cần)\s+/i, '');
+
+/** Ba nhóm chức năng gợi ý ở bước 3 cho lĩnh vực không phải trường học. */
+export const featureOptionsFor = (idea) => (domainOf(idea)?.features || GENERIC.features)(idea);
+
+const MAX_TITLE = 70;
+
+/** Tên dự án lấy từ mệnh đề đầu của ý tưởng, không cắt ngang từ. */
+export function titleFor(idea) {
+  const [clause] = wishOf(idea)
+    .replace(/^(xây dựng|làm|tạo|viết|phát triển|có)\s+(một\s+|1\s+)?/i, '')
+    .split(/[,;.:\n]/);
+  let title = clause.trim() || 'Hệ thống phần mềm';
+  if (title.length > MAX_TITLE) title = title.slice(0, MAX_TITLE + 1).replace(/\s+\S*$/, '');
+  return title.charAt(0).toLocaleUpperCase('vi') + title.slice(1);
+}
+
+/** Tách nhãn phương án thành từng chức năng. Không tách ở "và" vì tên chức năng hay có chữ này. */
+export const splitFeatures = (label) => [...new Set(label.split(/[,;\n]/).map((s) => s.trim().replace(/\.$/, '')).filter(Boolean))];
+
+/** Tách nhãn phương án thành từng vai trò: "Chỉ 1 vai trò người dùng chính + Admin" là hai vai trò. */
+export function splitActors(label) {
+  const names = label
+    .replace(/\((?:chưa|không|trừ)[^)]*\)/gi, '')
+    .split(/[,;+\n]|\s+và\s+/i)
+    .map((s) => s.trim().replace(/^chỉ\s+(có\s+)?/i, '').replace(/^\d+\s+vai trò\s+/i, '').replace(/\.$/, '').trim())
+    .filter(Boolean)
+    .map((s) => s.charAt(0).toLocaleUpperCase('vi') + s.slice(1));
+  return [...new Set(names)];
+}
+
+export function analyzeIdeaOffline(idea) {
+  const domain = domainOf(idea);
+  const { topics, goal, problems } = domain || GENERIC;
+  const wish = wishOf(idea);
   const lowerFirst = wish.charAt(0).toLowerCase() + wish.slice(1);
   const wordCount = idea.trim().split(/\s+/).length;
   // Ý tưởng một câu luôn còn thiếu quy tắc nghiệp vụ, nên Demo Mode không bao giờ tự nhận "Cao".
@@ -90,7 +145,8 @@ const RESPONSIBILITIES = [
   ['hồ sơ', ['giáo vụ', 'giáo viên', 'nhân viên']],
   ['tự phục vụ|cổng người dùng', ['khách hàng', 'người dùng']],
   ['điểm|thông báo phụ huynh', ['giáo viên']],
-  ['quy trình|nhập liệu|tra cứu|thông báo|đơn hàng|tồn kho', ['nhân viên', 'người dùng']],
+  ['đặt lịch|đặt hàng', ['khách hàng', 'nhân viên', 'người dùng']],
+  ['quy trình|nhập liệu|tra cứu|thông báo|nhắc lịch|lịch làm việc|đơn hàng|tồn kho|bán hàng|công nợ|tài liệu|trích xuất|kiểm chứng', ['nhân viên', 'người dùng']],
 ].map(([feature, roles]) => ({ feature: words(feature), roles: roles.map(words) }));
 
 /** Vai trò hợp lý nhất cho một chức năng; không có quy tắc nào khớp thì để vai trò đầu tiên. */

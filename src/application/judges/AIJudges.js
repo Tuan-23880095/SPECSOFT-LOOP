@@ -1,6 +1,7 @@
 import { IAIJudge } from '../../domain/contracts.js';
-import { JudgeIssue } from '../../domain/entities.js';
+import { JudgeIssue, RiskLevel } from '../../domain/entities.js';
 import { findConflicts } from '../../domain/needs.js';
+import { dependencyProblems, rulesWithoutApprover, traceMatrix } from '../../domain/verification.js';
 
 /**
  * Strategy Pattern cho 5 AI Judge độc lập.
@@ -10,6 +11,9 @@ import { findConflicts } from '../../domain/needs.js';
  * Theo triết lý forge-of-thought: mỗi Judge chỉ nhận SpecDocument hiện tại
  * (không đọc lịch sử chat) để phản biện độc lập, khách quan.
  */
+
+/** Use Case có thể ghi nhiều vai trò trong một chuỗi; chỉ cần nhận ra ít nhất một vai trò. */
+const namesKnownActor = (text, actors) => actors.some((a) => String(text).toLowerCase().includes(a.toLowerCase()));
 
 export class RequirementJudge extends IAIJudge {
   get judgeName() {
@@ -33,15 +37,54 @@ export class RequirementJudge extends IAIJudge {
         })
       );
     }
-    if (!document.actors || document.actors.length < 2) {
+    const singleUser = /cá nhân|một người dùng|1 người dùng/i.test(document.scope);
+    if (document.actors.length < (singleUser ? 1 : 2)) {
       issues.push(
         new JudgeIssue({
           id: 'REQ-02',
           judgeName: this.judgeName,
-          severity: 'HIGH',
+          severity: document.actors.length ? 'LOW' : 'HIGH',
           targetRef: 'ACTORS',
-          description: 'Danh sách tác nhân (Actors) quá ít hoặc chưa phân tách vai trò.',
-          suggestion: 'Xác định ít nhất 2 nhóm người dùng có quyền hạn khác nhau.',
+          description: document.actors.length ? 'Chỉ có một vai trò, nên ai mở được ứng dụng cũng làm được mọi việc.' : 'Chưa có tác nhân (Actors) nào.',
+          suggestion: 'Tách ít nhất 2 nhóm người dùng có quyền khác nhau, hoặc ghi rõ trong phạm vi là ứng dụng cho một người dùng nếu đây là chủ ý.',
+        })
+      );
+    }
+    const brokenUseCases = document.useCases.filter((u) => !namesKnownActor(u.actor, document.actors));
+    if (brokenUseCases.length) {
+      issues.push(
+        new JudgeIssue({
+          id: 'REQ-04',
+          judgeName: this.judgeName,
+          severity: 'MEDIUM',
+          targetRef: brokenUseCases.map((u) => u.id).join(', '),
+          description: `Use Case giao cho vai trò không có trong danh sách tác nhân: ${brokenUseCases.map((u) => u.actor).join('; ')}.`,
+          suggestion: 'Dùng đúng tên vai trò ở mục Tác nhân, hoặc bổ sung vai trò còn thiếu.',
+        })
+      );
+    }
+    if (document.useCases.length && document.useCases.length < document.features.length) {
+      issues.push(
+        new JudgeIssue({
+          id: 'REQ-05',
+          judgeName: this.judgeName,
+          severity: 'MEDIUM',
+          targetRef: 'USE_CASES',
+          description: `Có ${document.features.length} chức năng nhưng chỉ có ${document.useCases.length} Use Case.`,
+          suggestion: 'Viết Use Case cho mọi chức năng, hoặc bỏ chức năng chưa làm khỏi phiên bản đầu.',
+        })
+      );
+    }
+    const [unapproved] = rulesWithoutApprover(document);
+    if (unapproved) {
+      issues.push(
+        new JudgeIssue({
+          id: 'REQ-06',
+          judgeName: this.judgeName,
+          severity: 'HIGH',
+          targetRef: unapproved.rule.id,
+          description: `Mâu thuẫn: ${unapproved.rule.id} cần "${unapproved.role}" phê duyệt, nhưng danh sách tác nhân không có vai trò này nên không ai duyệt được.`,
+          suggestion: `Thêm vai trò ${unapproved.role} vào mục Tác nhân, hoặc giao việc duyệt cho một vai trò đã có.`,
         })
       );
     }
@@ -117,6 +160,34 @@ export class ArchitectureJudge extends IAIJudge {
         })
       );
     }
+    const { architecture } = document;
+    if (document.architectureChoice && (!architecture.components.length || !architecture.entities.length)) {
+      issues.push(
+        new JudgeIssue({
+          id: 'ARCH-03',
+          judgeName: this.judgeName,
+          severity: 'MEDIUM',
+          targetRef: 'ARCHITECTURE',
+          description: 'Kiến trúc mới có tên, chưa nêu các thành phần và mô hình dữ liệu.',
+          suggestion: 'Liệt kê thành phần kèm trách nhiệm, và các bảng dữ liệu kèm ràng buộc.',
+        })
+      );
+    }
+    const { missing, cycle } = dependencyProblems(architecture.components);
+    if (missing.length || cycle) {
+      issues.push(
+        new JudgeIssue({
+          id: 'ARCH-04',
+          judgeName: this.judgeName,
+          severity: cycle ? 'HIGH' : 'LOW',
+          targetRef: 'COMPONENTS',
+          description: cycle
+            ? `Các thành phần phụ thuộc vòng tròn: ${cycle.join(', rồi ')}.`
+            : `Thành phần "${missing[0].from}" phụ thuộc "${missing[0].to}" nhưng thành phần này không có trong danh sách.`,
+          suggestion: cycle ? 'Tách phần dùng chung ra một thành phần riêng để cắt vòng.' : 'Bổ sung thành phần còn thiếu hoặc sửa lại tên.',
+        })
+      );
+    }
     const aiExtra = await llm.completeStructured('judge_evaluate', {
       judgeName: this.judgeName,
       focusArea: this.focusArea,
@@ -142,19 +213,21 @@ export class SecurityJudge extends IAIJudge {
     const rulesText = (document.businessRules || []).map((r) => r.statement).join(' ').toLowerCase();
     const nfrText = (document.nonFunctionalRequirements || []).join(' ').toLowerCase();
 
-    if (/bất cứ lúc nào|tự do sửa|không cần duyệt/i.test(rulesText)) {
+    const freeEdit = (document.businessRules || []).find((r) => /bất (?:cứ|kỳ|kì) lúc nào|tự do sửa|không cần (?:qua )?(?:phê )?duyệt/i.test(r.statement));
+    if (freeEdit) {
       issues.push(
         new JudgeIssue({
           id: 'SEC-01',
           judgeName: this.judgeName,
           severity: 'HIGH',
-          targetRef: 'BR-01',
+          targetRef: freeEdit.id,
           description: 'Rủi ro toàn vẹn dữ liệu: cho phép chỉnh sửa dữ liệu nhạy cảm tự do không kiểm soát phê duyệt.',
           suggestion: 'Áp dụng phân quyền RBAC và luồng phê duyệt kèm nhật ký kiểm toán (Audit Log).',
         })
       );
     }
-    if (!/phân quyền|rbac|xác thực|auth|audit|mã hóa/i.test(rulesText + ' ' + nfrText)) {
+    const designText = [document.dataStorageChoice, ...document.architecture.deployment].join(' ');
+    if (!/phân quyền|rbac|xác thực|auth|audit|mã hóa/i.test([rulesText, nfrText, designText].join(' '))) {
       issues.push(
         new JudgeIssue({
           id: 'SEC-02',
@@ -163,6 +236,19 @@ export class SecurityJudge extends IAIJudge {
           targetRef: 'NFR-SEC',
           description: 'Chưa nêu rõ cơ chế xác thực và phân quyền (Authentication / RBAC).',
           suggestion: 'Bổ sung yêu cầu phân quyền theo vai trò cho từng nhóm Actor.',
+        })
+      );
+    }
+    // Chỉ một vai trò thì không có quyền nào để thử vượt.
+    if (document.actors.length > 1 && document.testCases.length && !document.testCases.some((t) => /quyền/i.test(`${t.type} ${t.title}`))) {
+      issues.push(
+        new JudgeIssue({
+          id: 'SEC-03',
+          judgeName: this.judgeName,
+          severity: 'MEDIUM',
+          targetRef: 'TEST_CASES',
+          description: 'Chưa có test case nào thử truy cập sai quyền.',
+          suggestion: 'Thêm test gửi thẳng yêu cầu bằng tài khoản không có quyền và mong đợi lỗi 403.',
         })
       );
     }
@@ -214,6 +300,32 @@ export class TestingJudge extends IAIJudge {
         })
       );
     }
+    const noExceptions = document.useCases.filter((u) => !u.exceptionFlows.length);
+    if (noExceptions.length) {
+      issues.push(
+        new JudgeIssue({
+          id: 'TEST-03',
+          judgeName: this.judgeName,
+          severity: 'MEDIUM',
+          targetRef: noExceptions.map((u) => u.id).join(', '),
+          description: `Có ${noExceptions.length} Use Case chỉ có luồng suôn sẻ, chưa nói hệ thống làm gì khi có lỗi.`,
+          suggestion: 'Bổ sung luồng ngoại lệ: dữ liệu sai, thiếu quyền, trùng lặp, mất kết nối.',
+        })
+      );
+    }
+    const untested = traceMatrix(document).filter((r) => !r.tests.length);
+    if (document.useCases.length && untested.length) {
+      issues.push(
+        new JudgeIssue({
+          id: 'TEST-04',
+          judgeName: this.judgeName,
+          severity: 'MEDIUM',
+          targetRef: untested.map((r) => r.id).join(', '),
+          description: `Có ${untested.length} yêu cầu chưa có test case nào.`,
+          suggestion: 'Viết ít nhất một test case cho mỗi quy tắc nghiệp vụ và mỗi Use Case.',
+        })
+      );
+    }
     const aiExtra = await llm.completeStructured('judge_evaluate', {
       judgeName: this.judgeName,
       focusArea: this.focusArea,
@@ -257,6 +369,19 @@ export class FeasibilityJudge extends IAIJudge {
           targetRef: 'FEATURES',
           description: 'Số lượng chức năng lớn (>10), rủi ro quá tải cho giai đoạn MVP.',
           suggestion: 'Phân chia ưu tiên MVP (Phase 1) và giai đoạn mở rộng (Phase 2).',
+        })
+      );
+    }
+    const unmanaged = document.risks.filter((r) => r.level === RiskLevel.HIGH && !r.contingency);
+    if (document.useCases.length && (!document.risks.length || unmanaged.length)) {
+      issues.push(
+        new JudgeIssue({
+          id: 'FEAS-03',
+          judgeName: this.judgeName,
+          severity: 'MEDIUM',
+          targetRef: unmanaged.map((r) => r.id).join(', ') || 'RISKS',
+          description: unmanaged.length ? 'Có rủi ro mức cao chưa có phương án khi rủi ro xảy ra.' : 'Chưa đánh giá rủi ro.',
+          suggestion: 'Ghi khả năng xảy ra, mức ảnh hưởng, cách giảm và phương án dự phòng cho từng rủi ro.',
         })
       );
     }

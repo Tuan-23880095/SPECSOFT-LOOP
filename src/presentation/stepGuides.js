@@ -27,7 +27,7 @@ export const STEP_GUIDES = Object.freeze({
   },
   6: {
     icon: 'doc',
-    subtitle: 'Chọn mức chi tiết để hệ thống sinh Use Case, API, màn hình và yêu cầu phi chức năng.',
+    subtitle: 'Chọn mức chi tiết để hệ thống sinh Use Case, API, màn hình, bảng rủi ro và test case.',
     hint: 'Càng nhiều tiêu chí chấp nhận cụ thể thì AI Judge phản biện càng sát.',
   },
   7: {

@@ -1,3 +1,5 @@
+import { flowSteps } from '../../domain/verification.js';
+
 /** Đọc nội dung đặc tả để chọn hình phù hợp: biểu tượng, kiểu màn hình, kiểu quy tắc. */
 
 /** LLM thật đôi khi trả object hoặc danh sách ở chỗ cần chuỗi. */
@@ -58,8 +60,5 @@ export function approvalRoles(statement, actors) {
 /** Tách "1. … 2. … 3. …" thành từng bước. */
 export function splitFlow(mainFlow) {
   if (Array.isArray(mainFlow)) return toTextList(mainFlow).map((s) => s.replace(/^\d+[.)]\s*/, ''));
-  return toText(mainFlow)
-    .split(/(?:^|\s)\d+[.)]\s+|\n+/)
-    .map((s) => s.trim().replace(/\.$/, ''))
-    .filter(Boolean);
+  return flowSteps(toText(mainFlow)).map((s) => s.replace(/\.$/, ''));
 }

@@ -1,5 +1,6 @@
 import { IStepHandler } from '../../domain/contracts.js';
-import { BusinessRule, StepPrompt, UseCaseSpec } from '../../domain/entities.js';
+import { ArchitectureDesign, BusinessRule, StepPrompt, UseCaseSpec } from '../../domain/entities.js';
+import { buildRisks, buildTestCases, coverGaps, numbered } from '../../domain/verification.js';
 
 /**
  * State Pattern + Template Method cho 8 bước của SPECSOFT LOOP.
@@ -180,13 +181,10 @@ export class Step4ClarifyBusinessRules extends BaseStepHandler {
       chosen,
       document: session.document,
     });
-    const rule = new BusinessRule({
-      id: res.ruleId || `BR-0${session.document.businessRules.length + 1}`,
-      title: res.ruleTitle || 'Quy tắc nghiệp vụ cốt lõi',
-      statement: res.statement || chosen,
-      sourceStep: 4,
+    // Mã do ứng dụng đánh, để Use Case, rủi ro và test case luôn dẫn tới đúng quy tắc.
+    res.rules.forEach((rule, i) => {
+      session.document.addOrUpdateBusinessRule(new BusinessRule({ ...rule, id: numbered('BR', i), sourceStep: 4 }));
     });
-    session.document.addOrUpdateBusinessRule(rule);
   }
 }
 
@@ -205,6 +203,7 @@ export class Step5ProposeArchitecture extends BaseStepHandler {
     session.document.architectureChoice = res.architectureChoice || chosen;
     session.document.architectureRationale = res.architectureRationale || 'Phù hợp quy mô và khả năng bảo trì.';
     session.document.dataStorageChoice = res.dataStorageChoice || 'SQL (CSDL quan hệ) kết hợp JSON cho dữ liệu linh hoạt';
+    session.document.architecture = new ArchitectureDesign(res);
   }
 }
 
@@ -220,10 +219,26 @@ export class Step6BuildSpecification extends BaseStepHandler {
       chosen,
       document: session.document,
     });
-    session.document.useCases = (res.useCases || []).map((u) => new UseCaseSpec(u));
-    session.document.apiEndpoints = res.apiEndpoints || [];
-    session.document.uiScreens = res.uiScreens || [];
-    session.document.nonFunctionalRequirements = res.nonFunctionalRequirements || [];
+    const { document } = session;
+    const ruleIds = new Set(document.businessRules.map((r) => r.id));
+    document.detailLevel = chosen;
+    document.useCases = res.useCases.map((u, i) => {
+      const useCase = new UseCaseSpec({ ...u, id: numbered('UC', i) });
+      useCase.ruleIds = useCase.ruleIds.filter((id) => ruleIds.has(id));
+      return useCase;
+    });
+    document.apiEndpoints = res.apiEndpoints || [];
+    document.uiScreens = res.uiScreens || [];
+    document.nonFunctionalRequirements = res.nonFunctionalRequirements || [];
+    await this._planVerification(session, llm);
+  }
+
+  /** Rủi ro và test case dựa trên quy tắc và Use Case vừa chốt, nên hỏi sau và hỏi cùng lúc. */
+  async _planVerification({ document, rawIdea }, llm) {
+    const [risks, tests] = await Promise.all(['plan_risks', 'plan_tests'].map((task) => llm.completeStructured(task, { rawIdea, document })));
+    document.risks = buildRisks(document, risks.risks);
+    document.testCases = buildTestCases(document, tests.testCases);
+    coverGaps(document);
   }
 }
 
@@ -245,6 +260,7 @@ export class Step7JudgeReview extends BaseStepHandler {
     if (res.addedNfr) {
       session.document.nonFunctionalRequirements.push(res.addedNfr);
     }
+    coverGaps(session.document);
   }
 }
 

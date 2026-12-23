@@ -69,3 +69,8 @@ test('Dữ liệu có dấu | hoặc xuống dòng không làm vỡ bảng', () 
   assert.match(row, /a \\\| b c/);
   assert.equal(row.split(/(?<!\\)\|/).length, 13);
 });
+
+test('Số thứ tự AI tự đánh bị bỏ để không in hai lần, số tiền ở đầu câu giữ nguyên', () => {
+  const [test1] = buildTestCases(base(), [{ title: 'Bán', refs: ['BR-01'], steps: ['1. Nhập tiền.', 'Bước 2: Lưu.', '1.000 đồng bị từ chối'], expected: 'Lưu' }]);
+  assert.deepEqual(test1.steps, ['Nhập tiền.', 'Lưu.', '1.000 đồng bị từ chối']);
+});

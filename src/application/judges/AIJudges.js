@@ -43,10 +43,10 @@ export class RequirementJudge extends IAIJudge {
         new JudgeIssue({
           id: 'REQ-02',
           judgeName: this.judgeName,
-          severity: document.actors.length ? 'MEDIUM' : 'HIGH',
+          severity: document.actors.length ? 'LOW' : 'HIGH',
           targetRef: 'ACTORS',
-          description: document.actors.length ? 'Mới có một vai trò, chưa rõ ai quản trị và ai chỉ sử dụng.' : 'Chưa có tác nhân (Actors) nào.',
-          suggestion: 'Tách ít nhất 2 nhóm người dùng có quyền khác nhau, hoặc ghi rõ trong phạm vi là ứng dụng cho một người dùng.',
+          description: document.actors.length ? 'Chỉ có một vai trò, nên ai mở được ứng dụng cũng làm được mọi việc.' : 'Chưa có tác nhân (Actors) nào.',
+          suggestion: 'Tách ít nhất 2 nhóm người dùng có quyền khác nhau, hoặc ghi rõ trong phạm vi là ứng dụng cho một người dùng nếu đây là chủ ý.',
         })
       );
     }
@@ -213,7 +213,7 @@ export class SecurityJudge extends IAIJudge {
     const rulesText = (document.businessRules || []).map((r) => r.statement).join(' ').toLowerCase();
     const nfrText = (document.nonFunctionalRequirements || []).join(' ').toLowerCase();
 
-    const freeEdit = (document.businessRules || []).find((r) => /bất cứ lúc nào|tự do sửa|không cần duyệt/i.test(r.statement));
+    const freeEdit = (document.businessRules || []).find((r) => /bất (?:cứ|kỳ|kì) lúc nào|tự do sửa|không cần (?:qua )?(?:phê )?duyệt/i.test(r.statement));
     if (freeEdit) {
       issues.push(
         new JudgeIssue({
@@ -226,7 +226,8 @@ export class SecurityJudge extends IAIJudge {
         })
       );
     }
-    if (!/phân quyền|rbac|xác thực|auth|audit|mã hóa/i.test(rulesText + ' ' + nfrText)) {
+    const designText = [document.dataStorageChoice, ...document.architecture.deployment].join(' ');
+    if (!/phân quyền|rbac|xác thực|auth|audit|mã hóa/i.test([rulesText, nfrText, designText].join(' '))) {
       issues.push(
         new JudgeIssue({
           id: 'SEC-02',
@@ -238,7 +239,8 @@ export class SecurityJudge extends IAIJudge {
         })
       );
     }
-    if (document.testCases.length && !document.testCases.some((t) => /quyền/i.test(`${t.type} ${t.title}`))) {
+    // Chỉ một vai trò thì không có quyền nào để thử vượt.
+    if (document.actors.length > 1 && document.testCases.length && !document.testCases.some((t) => /quyền/i.test(`${t.type} ${t.title}`))) {
       issues.push(
         new JudgeIssue({
           id: 'SEC-03',

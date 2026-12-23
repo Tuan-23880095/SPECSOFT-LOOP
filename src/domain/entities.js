@@ -15,6 +15,9 @@ const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
 /** LLM thật có lúc trả chuỗi ở chỗ cần danh sách, hoặc lẫn phần tử rỗng. */
 export const textList = (value) => (Array.isArray(value) ? value : [value]).map(text).filter(Boolean);
+
+/** Danh sách có thứ tự: bỏ số AI tự đánh ("1. Mở") vì nơi hiển thị đã đánh số; "1.000 đồng" giữ nguyên. */
+const orderedList = (value) => textList(value).map((item) => item.replace(/^(?:bước\s+)?\d+[.):]\s+/i, '')).filter(Boolean);
 const objectList = (value) => (Array.isArray(value) ? value : []).filter((x) => x && typeof x === 'object');
 
 export class BusinessRule {
@@ -59,7 +62,7 @@ export class ArchitectureDesign {
     this.entities = objectList(entities)
       .map((e) => ({ name: text(e.name), fields: textList(e.fields), relations: textList(e.relations) }))
       .filter((e) => e.name);
-    this.dataFlow = textList(dataFlow);
+    this.dataFlow = orderedList(dataFlow);
     this.deployment = textList(deployment);
     this.alternatives = objectList(alternatives)
       .map((a) => ({ option: text(a.option), reason: text(a.reason) }))
@@ -106,7 +109,7 @@ export class TestCase {
     this.refs = textList(refs);
     this.precondition = text(precondition);
     this.data = text(data);
-    this.steps = textList(steps);
+    this.steps = orderedList(steps);
     this.expected = text(expected);
     this.derived = derived === true;
   }

@@ -459,7 +459,7 @@ Cách chấm như QT-06.
 
 ## 11. Test case và kết quả
 
-Chạy lại: `npm test` và `npm run test:server`. Kết quả ngày 2026-12-23: 83/83 bài JavaScript đạt, hai bộ kiểm phía máy chủ đạt tất cả.
+Chạy lại: `npm test` và `npm run test:server`. Kết quả ngày 2026-12-23: 85/85 bài JavaScript đạt, hai bộ kiểm phía máy chủ đạt tất cả.
 
 | Mã | Tình huống | Dữ liệu | Kết quả mong đợi | Kiểm | Nơi chạy | Kết quả |
 | :--- | :--- | :--- | :--- | :--- | :--- | :---: |
@@ -479,6 +479,20 @@ Chạy lại: `npm test` và `npm run test:server`. Kết quả ngày 2026-12-23
 | T-14 | Đọc lịch sử bằng mã truy cập thường | `ACCESS_CODE` thay cho `OWNER_CODE` | Lỗi 401 | QT-11 | `project_archive` | Đạt |
 | T-15 | Chèn thẻ HTML vào phạm vi | `<script>x</script>` | Hiện thành chữ, không chạy | Bảo mật | `illustrations` | Đạt |
 | T-16 | Mở dự án lưu từ bản cũ | Không có rủi ro, test case | Mở và xuất được, ghi "Chưa xác định" | Tương thích | `verification` | Đạt |
-| T-17 | Lỗi cài sẵn cho 5 Judge | 15 lỗi, mỗi lỗi một đặc tả | Judge bắt đúng lỗi; 10 lỗi mới còn được thử với đặc tả đúng để chắc là không báo nhầm | Cả 5 Judge | `planted_problems`, `spec_depth` | Đạt |
+| T-17 | Ứng dụng chỉ có một vai trò | Người bán hàng, dữ liệu đã mã hóa | Security Judge không đòi phân quyền, nhưng vẫn báo khi được xóa mọi lúc không cần duyệt | Security Judge | `spec_depth` | Đạt |
+| T-18 | Lỗi cài sẵn cho 5 Judge | 15 lỗi, mỗi lỗi một đặc tả | Judge bắt đúng lỗi; 10 lỗi mới còn được thử với đặc tả đúng để chắc là không báo nhầm | Cả 5 Judge | `planted_problems`, `spec_depth` | Đạt |
 
-__GEMINI__
+### 11.1. Chạy thử với Gemini thật
+Ngày 2026-12-23, một lần chạy trọn 8 bước cho ý tưởng "phần mềm quản lý bán hàng cho tiệm tạp hóa nhỏ, mẹ lớn tuổi, có ghi nợ khách quen", mô hình `gemini-3.8-flash`, gọi qua `GeminiGateway` bằng dòng lệnh trên máy chủ, không qua giao diện web:
+
+| Chỉ số | Kết quả |
+| :--- | :--- |
+| Lượt gọi AI | 28, không lượt nào phải hỏi lại hay chuyển sang Demo |
+| Câu trả lời lâu nhất | 32 giây (bước 6), giới hạn của trình duyệt là 60 giây |
+| Đặc tả thu được | 7 quy tắc, 7 Use Case, 4 thành phần, 7 rủi ro, 13 test case |
+| Độ phủ | Cả 14 yêu cầu có test case, không phải thêm khung tự động |
+| Judge | Nêu 10 vấn đề, trong đó có mâu thuẫn thật: được xóa đơn tiền mặt nhưng không có màn hình nào để làm việc đó |
+
+Lần chạy này lộ ra ba lỗi, đã sửa và có bài kiểm: các bước bị đánh số hai lần; Security Judge đòi thử sai quyền dù ứng dụng chỉ có một vai trò; Security Judge không nhận ra mã hóa đã ghi ở phần lưu trữ. Chưa chạy lại Gemini sau khi sửa.
+
+**Giới hạn:** đây là một lần chạy với một ý tưởng, nên chỉ chứng minh quy trình chạy được, không phải số đo chất lượng trung bình của AI.

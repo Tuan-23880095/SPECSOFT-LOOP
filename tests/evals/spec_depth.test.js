@@ -137,3 +137,16 @@ for (const [id, Judge, planted] of PLANTED) {
     assert.ok(!(await found(VALID)).includes(id));
   });
 }
+
+test('Ứng dụng một vai trò, đã mã hóa: Security Judge không đòi phân quyền, vẫn bắt quyền sửa không giới hạn', async () => {
+  const doc = {
+    ...VALID,
+    actors: ['Người bán hàng'],
+    dataStorageChoice: 'SQLite có mã hóa trên điện thoại',
+    testCases: [{ ...VALID.testCases[0], type: 'Chức năng' }],
+  };
+  const found = async (extra) => (await new SecurityJudge().evaluate(new SpecDocument({ ...doc, ...extra }), llm)).map((i) => i.id);
+  assert.deepEqual(await found({}), []);
+  const businessRules = [{ id: 'BR-01', title: 'Sửa', statement: 'Người bán hàng được xóa mọi giao dịch bất kỳ lúc nào mà không cần qua phê duyệt.' }];
+  assert.deepEqual(await found({ businessRules }), ['SEC-01']);
+});

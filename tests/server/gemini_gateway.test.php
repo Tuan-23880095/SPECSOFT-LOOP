@@ -52,6 +52,9 @@ check('Lượt thứ hai còn được', $make($env)->handle('POST', CODE, $good
 check('Hết lượt trong ngày', $make($env)->handle('POST', CODE, $good, DAY), [429, ['error' => 'daily_limit']]);
 check('Hết lượt thì không gọi Gemini', count($calls), 2);
 check('Sang ngày mới đếm lại', $make($env)->handle('POST', CODE, $good, '2026-12-23')[0], 200);
+foreach (['plan_risks', 'plan_tests'] as $task) {
+    check("Nhận nhiệm vụ $task", $make($env, counter: $task)->handle('POST', CODE, $prompt($task), DAY)[0], 200);
+}
 check('Không ghi được bộ đếm thì không gọi', $make($env, counter: 'khong/co')->handle('POST', CODE, $good, DAY)[0], 503);
 
 foreach ([400 => 'gemini_rejected', 403 => 'gemini_rejected', 429 => 'gemini_quota', 500 => 'gemini_unavailable', 0 => 'gemini_unavailable'] as $status => $error) {

@@ -1,6 +1,7 @@
 import { ILLMProvider } from '../domain/contracts.js';
-import { actorFor, analyzeIdeaOffline, isSchoolIdea, withComparison } from './DemoKnowledge.js';
+import { analyzeIdeaOffline, featureOptionsFor, isSchoolIdea, splitActors, splitFeatures, titleFor, withComparison } from './DemoKnowledge.js';
 import { extractSignalsOffline, phraseQuestionOffline, withSupports } from './DemoNeeds.js';
+import { demoArchitecture, demoRisks, demoRules, demoSpecification, demoTestCases } from './DemoSpec.js';
 import { NEED_DIMENSIONS } from '../domain/needs.js';
 
 const NEED_VOCABULARY = NEED_DIMENSIONS.map((d) => `${d.key}: ${d.values.map((v) => `${v.key} (${v.label})`).join(' | ')}`).join('; ');
@@ -17,10 +18,12 @@ Yêu cầu: Trả về DUY NHẤT một JSON object hợp lệ bằng tiếng Vi
 - Nếu là step_N_apply: "chosen" là phương án khách đã chọn, hãy ghi nó vào đặc tả:
   step_1_apply: {"projectTitle":"tên dự án ngắn","scope":"phạm vi"}.
   step_2_apply: {"actors":["tên vai trò"]}. step_3_apply: {"features":["tên chức năng ngắn"]}.
-  step_4_apply: {"ruleId":"BR-01","ruleTitle":"...","statement":"quy tắc nghiệp vụ"}.
-  step_5_apply: {"architectureChoice":"...","architectureRationale":"...","dataStorageChoice":"..."}.
-  step_6_apply: {"useCases":[{"id":"UC-01","name":"...","actor":"một hoặc nhiều vai trò trong document.actors, cách nhau bằng dấu phẩy","trigger":"...","mainFlow":"1. ... 2. ...","acceptanceCriteria":["Given ..., When ..., Then ..."]}],"apiEndpoints":["GET /api/... — mô tả"],"uiScreens":["..."],"nonFunctionalRequirements":["..."]}. Mọi phần tử của apiEndpoints, uiScreens, nonFunctionalRequirements là chuỗi.
+  step_4_apply: {"rules":[{"title":"...","statement":"ai, khi nào, được hay không được làm gì, kèm con số cụ thể","exception":"trường hợp ngoại lệ, hoặc chuỗi rỗng","violation":"hệ thống phản ứng thế nào khi bị vi phạm","appliesTo":"tên đúng nguyên văn một chức năng trong document.features"}]}. Quy tắc đầu tiên ghi lại điều khách vừa chọn. Sau đó mỗi chức năng có 1 đến 2 quy tắc riêng về: giá trị biên, trùng lặp, chuyển trạng thái, làm đồng thời, thời hạn hoặc quyền xem. Tổng cộng 5 đến 10 quy tắc, không mâu thuẫn nhau, không chung chung kiểu "dữ liệu phải chính xác". Vai trò duyệt phải có trong document.actors.
+  step_5_apply: {"architectureChoice":"tên kiến trúc","architectureRationale":"lý do dựa trên phạm vi, số chức năng, số vai trò của chính dự án này","dataStorageChoice":"...","components":[{"name":"...","responsibility":"giữ việc gì, không làm việc gì","dependsOn":["tên đúng nguyên văn một thành phần khác trong danh sách"]}],"entities":[{"name":"tên bảng","fields":["cột (ràng buộc)"],"relations":["quan hệ hoặc ràng buộc duy nhất"]}],"dataFlow":["4 đến 6 bước đi của một thao tác tiêu biểu, có nêu giao dịch và khi lỗi"],"deployment":["nơi chạy, bảo mật, sao lưu"],"alternatives":[{"option":"kiến trúc không chọn","reason":"vì sao không chọn cho dự án này"}]}. Các thành phần không phụ thuộc vòng tròn vào nhau; mỗi chức năng phải thuộc về một thành phần; các bảng phải đủ để thi hành document.businessRules.
+  step_6_apply: {"useCases":[{"id":"UC-01","name":"...","actor":"một hoặc nhiều vai trò trong document.actors, cách nhau bằng dấu phẩy","trigger":"...","preconditions":["..."],"mainFlow":"1. ... 2. ...","exceptionFlows":["3a. điều kiện: hệ thống làm gì"],"postconditions":["trạng thái dữ liệu sau khi xong"],"acceptanceCriteria":["Given ..., When ..., Then ... (có con số cụ thể)"],"ruleIds":["mã BR trong document.businessRules mà Use Case này phải tuân theo"]}],"apiEndpoints":["GET /api/... — mô tả"],"uiScreens":["..."],"nonFunctionalRequirements":["yêu cầu có con số đo được"]}. Mỗi chức năng trong document.features có ít nhất một Use Case; mỗi Use Case có ít nhất 2 luồng ngoại lệ. Mọi phần tử của apiEndpoints, uiScreens, nonFunctionalRequirements là chuỗi.
   step_7_apply: {"addedNfr":"..."} nếu lựa chọn yêu cầu bổ sung ràng buộc, ngược lại {}.
+- Nếu là plan_risks: trả về {"risks":[{"title":"điều xấu có thể xảy ra","category":"Nghiệp vụ|Kỹ thuật|Bảo mật|Vận hành|Dự án|Pháp lý","probability":1-3,"impact":1-3,"mitigation":"việc làm trước để giảm rủi ro","contingency":"việc làm khi rủi ro đã xảy ra","owner":"vai trò theo dõi","refs":["mã BR hoặc UC liên quan"]}]}. Nêu 6 đến 10 rủi ro riêng của dự án này, gồm cả nghiệp vụ, kỹ thuật, bảo mật và triển khai. Không chấm mọi rủi ro cùng một mức.
+- Nếu là plan_tests: trả về {"testCases":[{"title":"...","type":"Chức năng|Giá trị biên|Ngoại lệ|Phân quyền|Đồng thời|Hiệu năng","priority":"HIGH|MEDIUM|LOW","refs":["mã BR, UC đang có trong document"],"precondition":"...","data":"giá trị thử cụ thể","steps":["..."],"expected":"kết quả quan sát được"}]}. Mỗi quy tắc và mỗi Use Case có ít nhất một test case; quy tắc có con số thì thử cả giá trị ngay dưới và ngay trên ngưỡng. Tối đa 16 test case, mỗi test case 2 đến 5 bước ngắn.
 - Nếu là extract_signals: đọc "text" là lời khách, trả về {"signals": [{"dimension":"...","value":"...","strength":"strong|medium|weak","quote":"..."}]}. Chỉ dùng dimension và value có trong "dimensions". "quote" phải chép nguyên văn một cụm trong "text". Khách không nhắc tới thì không đưa vào. Không suy diễn về tâm lý hay đời tư của khách.
 - Nếu là phrase_question: viết lại "template" cho hợp lĩnh vực và cách nói của khách, trả về {"question":"...","options":["..."]}. Giữ đúng số lượng, thứ tự và ý nghĩa của options; thay hết các chỗ trong ngoặc nhọn; câu ngắn, không dùng thuật ngữ kỹ thuật.
 - Nếu là judge_evaluate: trả về {"issues": [{"id":"...", "severity":"HIGH|MEDIUM|LOW", "targetRef":"...", "description":"...", "suggestion":"..."}]} (mảng rỗng nếu không có lỗi thêm).`;
@@ -29,6 +32,8 @@ Yêu cầu: Trả về DUY NHẤT một JSON object hợp lệ bằng tiếng Vi
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
 const isTextList = (v) => Array.isArray(v) && v.every(isText);
 const isFilledTextList = (v) => isTextList(v) && v.length > 0;
+/** Danh sách không rỗng, mỗi phần tử có đủ các trường chữ. */
+const isListOf = (...fields) => (v) => Array.isArray(v) && v.length > 0 && v.every((x) => x && fields.every((f) => isText(x[f])));
 const optional = (check) => (v) => v === undefined || v === null || check(v);
 
 /** Phần tối thiểu mà các bước cần. LLM trả thiếu hoặc sai kiểu thì không được đưa vào đặc tả. */
@@ -36,8 +41,8 @@ const RESULT_SHAPES = Object.freeze({
   step_1_apply: { projectTitle: optional(isText), scope: optional(isText) },
   step_2_apply: { actors: isFilledTextList },
   step_3_apply: { features: isFilledTextList },
-  step_4_apply: { statement: isText, ruleId: optional(isText), ruleTitle: optional(isText) },
-  step_5_apply: { architectureChoice: isText, architectureRationale: optional(isText), dataStorageChoice: optional(isText) },
+  step_4_apply: { rules: isListOf('title', 'statement') },
+  step_5_apply: { architectureChoice: isText, architectureRationale: optional(isText), dataStorageChoice: optional(isText), components: isListOf('name', 'responsibility'), entities: isListOf('name') },
   step_6_apply: {
     useCases: (v) =>
       Array.isArray(v) &&
@@ -47,6 +52,8 @@ const RESULT_SHAPES = Object.freeze({
     uiScreens: optional(isTextList),
     nonFunctionalRequirements: optional(isTextList),
   },
+  plan_risks: { risks: isListOf('title', 'mitigation') },
+  plan_tests: { testCases: isListOf('title', 'expected') },
   step_7_apply: { addedNfr: optional(isText) },
   judge_evaluate: { issues: (v) => Array.isArray(v) && v.every((i) => i && isText(i.description)) },
 });
@@ -115,7 +122,7 @@ export class DemoRuleBasedProvider extends ILLMProvider {
 
       case 'step_1_apply':
         return {
-          projectTitle: isSchool ? 'Hệ thống Quản lý Học sinh THPT' : `Đặc tả: ${idea.slice(0, 50)}`,
+          projectTitle: isSchool ? 'Hệ thống Quản lý Học sinh THPT' : titleFor(idea),
           scope: payload.chosen,
         };
 
@@ -140,7 +147,7 @@ export class DemoRuleBasedProvider extends ILLMProvider {
 
       case 'step_2_apply':
         return {
-          actors: payload.chosen.split(',').map((s) => s.trim()).filter(Boolean),
+          actors: splitActors(payload.chosen),
         };
 
       case 'step_3_prompt':
@@ -155,16 +162,14 @@ export class DemoRuleBasedProvider extends ILLMProvider {
                 { key: 'D', label: 'Phương án khác' },
               ]
             : [
-                { key: 'A', label: 'Quản lý danh mục chính, Quy trình xử lý nghiệp vụ, Báo cáo thống kê, Phân quyền' },
-                { key: 'B', label: 'Đăng nhập/Phân quyền, Nhập liệu & Tra cứu, Xuất báo cáo' },
-                { key: 'C', label: 'Cổng người dùng tự phục vụ, Bảng điều khiển quản trị, Thông báo' },
+                ...featureOptionsFor(idea).map((label, i) => ({ key: 'ABC'[i], label })),
                 { key: 'D', label: 'Phương án khác' },
               ],
         };
 
       case 'step_3_apply':
         return {
-          features: payload.chosen.split(',').map((s) => s.trim()).filter(Boolean),
+          features: splitFeatures(payload.chosen),
         };
 
       case 'step_4_prompt':
@@ -188,19 +193,8 @@ export class DemoRuleBasedProvider extends ILLMProvider {
               ],
         };
 
-      case 'step_4_apply': {
-        let statement = payload.chosen;
-        if (isSchool && /phê duyệt/i.test(payload.chosen)) {
-          statement = 'Giáo viên phải gửi yêu cầu và được ban giám hiệu phê duyệt trước khi sửa điểm.';
-        } else if (isSchool && /không được sửa/i.test(payload.chosen)) {
-          statement = 'Hệ thống khóa quyền chỉnh sửa điểm ngay sau khi kết quả học tập được công bố.';
-        }
-        return {
-          ruleId: 'BR-01',
-          ruleTitle: isSchool ? 'Quy tắc chỉnh sửa điểm sau công bố' : 'Quy tắc kiểm soát chỉnh sửa dữ liệu',
-          statement,
-        };
-      }
+      case 'step_4_apply':
+        return demoRules(payload, isSchool);
 
       case 'step_5_prompt':
         return {
@@ -215,11 +209,7 @@ export class DemoRuleBasedProvider extends ILLMProvider {
         };
 
       case 'step_5_apply':
-        return {
-          architectureChoice: payload.chosen.split('+')[0].trim(),
-          architectureRationale: 'Phù hợp quy mô dự án, dễ kiểm thử, dễ bảo trì và có thể tách module khi mở rộng.',
-          dataStorageChoice: payload.chosen.includes('+') ? payload.chosen.split('+')[1].trim() : 'SQL (CSDL quan hệ)',
-        };
+        return demoArchitecture(payload);
 
       case 'step_6_prompt':
         return {
@@ -233,38 +223,14 @@ export class DemoRuleBasedProvider extends ILLMProvider {
           ],
         };
 
-      case 'step_6_apply': {
-        const doc = payload.document;
-        const actors = doc.actors.length ? doc.actors : ['Người dùng'];
-        const features = doc.features.length ? doc.features : ['Chức năng cốt lõi'];
-        return {
-          useCases: features.slice(0, 4).map((f, idx) => ({
-            id: `UC-0${idx + 1}`,
-            name: f,
-            actor: actorFor(f, actors),
-            trigger: `Người dùng chọn chức năng "${f}" trên giao diện`,
-            mainFlow: `1. Xác thực quyền (${actorFor(f, actors)}). 2. Nhập/tra cứu dữ liệu ${f}. 3. Kiểm tra quy tắc nghiệp vụ và lưu CSDL.`,
-            acceptanceCriteria: [
-              `Given người dùng đúng vai trò, When thực hiện ${f}, Then hệ thống lưu thành công và trả HTTP 200/201.`,
-              `Given người dùng sai quyền, When truy cập ${f}, Then hệ thống từ chối HTTP 403.`,
-            ],
-          })),
-          apiEndpoints: [
-            'POST /api/auth/login — Đăng nhập & cấp token phân quyền',
-            ...features.slice(0, 3).map((f, i) => `GET/POST /api/v1/module-${i + 1} — Xử lý ${f}`),
-          ],
-          uiScreens: ['Màn hình Đăng nhập & Phân quyền', ...features.slice(0, 3).map((f) => `Màn hình ${f}`)],
-          nonFunctionalRequirements: [
-            'Bảo mật: Xác thực phiên và phân quyền theo vai trò (RBAC).',
-            'Hiệu năng: Thời gian phản hồi API < 500ms với tác vụ chuẩn.',
-            'Khả năng kiểm toán: Ghi log mọi thao tác thay đổi dữ liệu quan trọng (Audit Log).',
-            ...(doc.clarifications || []).map((c) => `${c.label}: ${c.text}.`),
-            ...(doc.customerNeeds || [])
-              .filter((n) => n.dimension === 'device')
-              .map((n) => `Thiết bị: giao diện ưu tiên dùng ${n.text.toLowerCase()}${n.confirmed ? '.' : ' (giả định, cần khách xác nhận).'}`),
-          ],
-        };
-      }
+      case 'step_6_apply':
+        return demoSpecification(payload);
+
+      case 'plan_risks':
+        return demoRisks(payload);
+
+      case 'plan_tests':
+        return demoTestCases(payload);
 
       case 'step_7_prompt':
         return {

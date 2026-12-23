@@ -232,6 +232,22 @@ a { color: var(--luc-bo-de); }
 .spec-body h3 { color: var(--lam-ho-ve); font-size: 1.05rem; padding-bottom: 5px; margin-bottom: 7px; border-bottom: 1px solid var(--bac-suong); }
 .spec-body section ul { list-style: disc; padding-left: 20px; }
 .spec-body section li, .spec-body section p + p { margin-top: 4px; }
+.spec-wide { padding-top: 18px; }
+.spec-wide h4 { margin: 16px 0 6px; font-size: 0.96rem; }
+.spec-body ol { list-style: decimal; padding-left: 22px; }
+.spec-body .note { display: block; font-size: 0.88rem; font-weight: 400; color: var(--chu-phu); }
+.table-scroll { overflow-x: auto; }
+.spec-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 0.88rem; }
+.spec-table th, .spec-table td { padding: 8px 10px; border: 1px solid var(--bac-suong); text-align: left; vertical-align: top; }
+.spec-table th { background: var(--giay); font-weight: 600; }
+.spec-table td:first-child { min-width: 60px; }
+.spec-item { padding: 8px 0; border-top: 1px solid var(--bac-suong); }
+.spec-item summary { cursor: pointer; font-weight: 600; }
+.spec-item > :not(summary) { margin: 8px 0 0 18px; }
+.level { display: inline-block; padding: 1px 9px; border-radius: 999px; font-weight: 600; font-size: 0.84rem; white-space: nowrap; }
+.level-high { background: var(--son-dam); color: #fff; }
+.level-medium { background: #fbf0d3; color: #6b4c00; }
+.level-low { background: #e4f1ec; color: #0b5443; }
 .spec-markdown { margin: 0; max-height: 640px; padding: 16px; border-radius: 10px; background: var(--muc-lam); color: #eef3f1; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.86rem; }
 .trace li { display: grid; grid-template-columns: 70px 1fr; gap: 12px; padding: 11px 0; border-top: 1px solid var(--bac-suong); }
 .trace li:first-child { border-top: 0; }
@@ -334,4 +350,8 @@ a { color: var(--luc-bo-de); }
   .figure svg { min-width: 0; max-height: 230mm; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .lower { display: block; margin: 0; }
   .spec-grid { columns: 1; }
+  .table-scroll { overflow: visible; }
+  .spec-table { min-width: 0; font-size: 9pt; }
+  .spec-table tr, .spec-item { break-inside: avoid; }
+  .level { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

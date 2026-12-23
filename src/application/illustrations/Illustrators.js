@@ -1,4 +1,5 @@
 import { IIllustrator } from '../../domain/contracts.js';
+import { Risk, RiskLevel } from '../../domain/entities.js';
 import { CONTENT, MARGIN, SceneBuilder, WIDTH, wrapText } from './SceneBuilder.js';
 import { RuleKind, approvalRoles, capitalize, ruleKindOf, splitFlow, toText, toTextList, topicOf } from './vocabulary.js';
 
@@ -471,6 +472,60 @@ export class DataPathIllustrator extends BaseIllustrator {
   }
 }
 
+const RISK_COLORS = Object.freeze({ [RiskLevel.HIGH]: 'son', [RiskLevel.MEDIUM]: 'vang', [RiskLevel.LOW]: 'luc' });
+
+export class RiskMatrixIllustrator extends BaseIllustrator {
+  constructor() {
+    super('rui-ro', 'Bản đồ rủi ro');
+  }
+
+  canDraw(doc) {
+    return doc.risks.length > 0;
+  }
+
+  draw(doc) {
+    const b = new SceneBuilder(this.id, this.title, 'Càng lên cao càng dễ xảy ra, càng sang phải càng thiệt hại nặng. Ô đỏ cần xử lý trước.');
+    const { shown, hidden } = limit(doc.risks, 8);
+    const scale = ['Thấp', 'Trung bình', 'Cao'];
+    const left = MARGIN + 104;
+    const top = b.top + 8;
+    const w = 108;
+    const h = 96;
+    for (let probability = 3; probability >= 1; probability -= 1) {
+      const y = top + (3 - probability) * h;
+      b.label(MARGIN + 50, y + h / 2, scale[probability - 1], { maxWidth: 94, size: 14, weight: 600 });
+      for (let impact = 1; impact <= 3; impact += 1) {
+        const x = left + (impact - 1) * w;
+        const tone = RISK_COLORS[new Risk({ probability, impact }).level];
+        b.box(x + 2, y + 2, w - 4, h - 4, { fill: `${tone}Nhat`, stroke: tone, radius: 6 });
+        const numbers = shown.flatMap((r, i) => (r.probability === probability && r.impact === impact ? [i] : []));
+        numbers.forEach((n, k) => {
+          const cx = x + 24 + (k % 3) * 30;
+          const cy = y + 18 + Math.floor(k / 3) * 29;
+          b.circle(cx, cy, 13, { fill: 'lam' });
+          b.label(cx, cy, String(n + 1), { maxWidth: 24, size: 13, weight: 600, color: 'trang' });
+        });
+      }
+    }
+    const gridBottom = top + 3 * h;
+    scale.forEach((name, i) => b.label(left + w * (i + 0.5), gridBottom + 16, name, { maxWidth: w, size: 14, weight: 600 }));
+    b.label(left + w * 1.5, gridBottom + 42, 'Mức ảnh hưởng khi xảy ra', { maxWidth: w * 3, size: 14, color: 'phu' });
+    b.label(MARGIN + 50, gridBottom + 24, 'Khả năng xảy ra', { maxWidth: 96, size: 14, maxLines: 2, color: 'phu' });
+
+    const listX = left + 3 * w + 28;
+    const listWidth = WIDTH - MARGIN - listX;
+    let y = top;
+    shown.forEach((risk, i) => {
+      const lines = wrapText(risk.title, listWidth - 38, 14, 2);
+      b.circle(listX + 13, y + 14, 13, { fill: 'lam' });
+      b.label(listX + 13, y + 14, String(i + 1), { maxWidth: 24, size: 13, weight: 600, color: 'trang' });
+      b.text(listX + 36, y + 19, lines, { size: 14 });
+      y += Math.max(36, lines.length * 20 + 14);
+    });
+    return b.build(noteHidden(b, Math.max(gridBottom + 54, y), hidden, 'rủi ro'));
+  }
+}
+
 /** Registry: thêm một loại hình mới chỉ cần đăng ký thêm một IIllustrator. */
 export class IllustrationRegistry {
   constructor(illustrators = null) {
@@ -481,6 +536,7 @@ export class IllustrationRegistry {
       new JourneyIllustrator(),
       new ScreenSketchIllustrator(),
       new DataPathIllustrator(),
+      new RiskMatrixIllustrator(),
     ];
   }
 
